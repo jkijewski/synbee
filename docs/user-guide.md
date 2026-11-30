@@ -65,9 +65,11 @@ The words you will meet in SynBee:
 
 ## 3. Install SynBee
 
-1. Download the SynBee package for your NAS: `synbee-<version>-x86_64.spk` for Intel and AMD models.
-2. In DSM, open **Package Center**, choose **Manual Install**, and select the file.
-3. DSM says the package isn't from Synology. Read it and choose **Agree** to continue.
+SynBee comes from its own package source, which you add to Package Center once. After that, Package Center tells you about every new version.
+
+1. In DSM, open **Package Center**, then **Settings**, and the **Package Sources** tab. Choose **Add**, enter `SynBee` as the name and `https://jkijewski.github.io/synbee/index.json` as the location, and choose **OK**. Close the settings with **OK**.
+2. Open **Community** in Package Center's left column, and choose **Install** on **SynBee**.
+3. DSM says the package comes from a third party and isn't verified by Synology. Read it and choose **Agree** to continue.
 4. The install wizard asks for a few things:
    - **Before you install:** read the disclaimer, and tick the box. SynBee is free and comes without warranty.
    - **Where to keep data:** a shared folder for SynBee's data (devices, rooms, actions, automations and history). The default `synbee` is fine. Keys never go into it; they stay in SynBee's private folder.
@@ -354,7 +356,7 @@ If SynBee loses the connection to the gateway, the Gateway light turns red, and 
 
 - **Your data** (devices, rooms, actions, automations, history) is in the shared folder you chose. Back it up with DSM's **Hyper Backup** like any other folder.
 - **Your Zigbee network** (the gateway's backup, with its key) is not in that folder, on purpose. Download it from the Gateway page after setting up, and again after adding many devices.
-- **Updating SynBee:** download a gateway backup first. Then install the newer package with **Manual Install**. Everything is kept. Before changing anything, SynBee saves a copy of its database and of the Zigbee data; **Status → Upgrades and safety copies** lists them and explains how to go back.
+- **Updating SynBee:** Package Center lists a new version under **Installed → Available updates**. Download a gateway backup first, then choose **Update** next to SynBee. Everything is kept. Before changing anything, SynBee saves a copy of its database and of the Zigbee data; **Status → Upgrades and safety copies** lists them and explains how to go back.
 - **Location:** set your home's approximate location on the Status page, for sunrise and sunset automations.
 - **Units:** choose whether temperatures show in Celsius or Fahrenheit, in the app, its tiles and your notification texts.
 - **Logs:** if something misbehaves, the Status page shows the logs of SynBee and of the Zigbee radio, with keys and passwords hidden.

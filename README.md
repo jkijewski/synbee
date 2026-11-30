@@ -26,6 +26,16 @@ SynBee turns a Synology NAS into a private Zigbee hub. It controls Zigbee switch
 - Synology NAS with DSM 7.2 or later. Intel and AMD models are supported; a 64-bit ARM build exists but is untested.
 - A network Zigbee coordinator, for example an SMLIGHT SLZB-06M with EmberZNet firmware.
 
+## Installing
+
+Add SynBee's package source in DSM's **Package Center → Settings → Package Sources**:
+
+```
+https://jkijewski.github.io/synbee/index.json
+```
+
+Then install SynBee from **Community** in Package Center, which also offers its updates. The steps, and installing a downloaded `.spk` instead, are in [Installation](docs/installation.md#install).
+
 ## Documentation
 
 | Document | Contents |
@@ -39,7 +49,7 @@ SynBee turns a Synology NAS into a private Zigbee hub. It controls Zigbee switch
 | [Specifications](openspec/specs/) | Requirements per capability |
 | [App API](openapi/app-api.json) | The API the Android app uses, as an OpenAPI 3.1 document (generated, checked by tests) |
 | [Building and testing](docs/building.md) | Development, tests, package build, release checks |
-| [Releasing](docs/package-center.md) | Making a release, GitHub releases and Package Center submission |
+| [Releasing](docs/releasing.md) | Making a release, and publishing it to GitHub releases and SynBee's package source |
 | [Changelog](CHANGELOG.md) | What changed in each version |
 | [Adding a device feature](docs/adding-a-feature.md) | Supporting a new kind of device property |
 | [Pitfalls and principles](docs/pitfalls.md) | Transition risks, device and platform quirks SynBee handles, and principles |

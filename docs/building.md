@@ -42,6 +42,7 @@ Package Center details (maintainer, distributor, website, support links) are in 
 Test on a **Virtual DSM** kept off the LAN (for example the `vdsm/virtual-dsm` container bound to loopback), never pointed at a real coordinator. Before a release, check what Synology's review checks:
 
 - install, start, stop, upgrade, and uninstall with data kept and with data deleted;
+- install and upgrade from the package source, using a preview of it served on the test machine ([Testing the package source](releasing.md#testing-the-package-source));
 - no SynBee process left after uninstall, and the port definitions removed;
 - offline installation, with no unexpected connections while installing;
 - all three ports listed in DSM's port settings, without conflicts;
@@ -58,4 +59,4 @@ Then test on a real NAS with a real coordinator, after downloading a coordinator
 
 ## Publishing
 
-The release steps and everything Synology's Package Center submission asks for (description, change log, links, screenshots, manual, test scenarios) are in [Releasing SynBee](package-center.md).
+The release steps, and how a release reaches GitHub releases and SynBee's package source, are in [Releasing SynBee](releasing.md).

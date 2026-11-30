@@ -6,20 +6,30 @@ The short reference for installing, updating and removing SynBee. For a step-by-
 
 ## What you need
 
-- A Synology NAS with **DSM 7.2 or later**. Packages are built for Intel and AMD models (`x86_64`) and 64-bit ARM models (`armv8`). The ARM package isn't tested on hardware.
+- A Synology NAS with **DSM 7.2 or later**, an Intel or AMD model (`x86_64`). A package for 64-bit ARM models (`armv8`) can be built, but it isn't tested on hardware and isn't published.
 - A **network Zigbee coordinator** with a fixed address on your LAN, for example an SMLIGHT SLZB-06M with EmberZNet firmware. Note its address and port (often `6638`) from its own web page, and make sure nothing else is connected to it.
 - About 250 MB of disk space.
 
 ## Install
 
-1. Download the package for your NAS (`synbee-<version>-x86_64.spk` or `-armv8.spk`).
-2. In DSM, open **Package Center → Manual Install** and choose the file. DSM warns that the package isn't from Synology; agree to continue.
+SynBee installs from its own package source, which you add to Package Center once. Package Center then shows SynBee's updates like any other package's.
+
+1. **Add the source.** In DSM, open **Package Center → Settings → Package Sources**, choose **Add**, and enter:
+   - **Name:** `SynBee`
+   - **Location:** `https://jkijewski.github.io/synbee/index.json`
+
+   Choose **OK**, and **OK** again to close the settings. **Community** now appears in Package Center's left column.
+2. **Install.** Open **Community**, choose **SynBee**, then **Install**. Package Center downloads the package and says that it comes from a third party and isn't verified by Synology; agree to continue. SynBee isn't signed by Synology, and DSM 7.2 has no other setting to change for packages from a source.
 3. The install wizard asks for:
    - **Before you install:** read the disclaimer and tick the box.
    - **Where to keep data:** a shared folder (default `synbee`). It's created if it doesn't exist; SynBee uses a `synbee` folder inside it.
    - **Ports:** the web interface port (default 8090) and the phone app port (default 8443). A port already in use on the NAS is refused.
    - **Zigbee coordinator:** its address as `host:port`, or empty to set it later on the Gateway page.
 4. When the install finishes, open **SynBee** from the DSM main menu, or go to `http://<NAS address>:8090`. Set the admin password (at least 10 characters).
+
+**Without the source:** download `synbee-<version>-x86_64.spk` from [GitHub releases](https://github.com/jkijewski/synbee/releases), and install it in **Package Center → Manual Install**. The wizard is the same. Updates then come the same way, by installing the next file.
+
+The source offers the package for Intel and AMD models (`x86_64`) only. Package Center may list it on other models too, but the package itself says it is for `x86_64`, so don't install it there.
 
 Open SynBee by the NAS's IP address or its local name (`nas.local`, `nas`, …). If you use another name that points to the NAS, add it to the `HUB_ALLOWED_HOSTS` setting; otherwise SynBee refuses it, as a protection against malicious web pages.
 
@@ -41,7 +51,11 @@ On the **App users** page, add a member for each person, then choose **Pair a ph
 
 ## Updating
 
-Download a coordinator backup first. Then install the newer package with **Manual Install**; data, the password and keys are kept, and SynBee saves a copy of its database and Zigbee data before changing them. DSM refuses an older version over a newer one. To go back, follow **Status → Upgrades and safety copies → Going back to an older version**.
+When a new version is out, Package Center lists SynBee under **Installed → Available updates**, with what changed. Package Center reads its sources on its own schedule, not each time you open it, so a new version can take a while to appear. Download a coordinator backup first, then choose **Update**. The upgrade wizard asks whether to keep the hub's admin password. Data, the password and keys are kept, and SynBee saves a copy of its database and Zigbee data before changing them.
+
+Leave **Package Center → Settings → Auto-update** at important versions only (DSM's default), so that you can download a coordinator backup before SynBee is updated.
+
+DSM refuses an older version over a newer one. To go back, follow **Status → Upgrades and safety copies → Going back to an older version**.
 
 ## Forgotten password
 

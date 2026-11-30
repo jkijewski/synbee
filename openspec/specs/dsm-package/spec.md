@@ -4,7 +4,7 @@
 
 Defines how the hub is installed and managed as a real DSM package, so that it behaves like any other Synology app and never puts the owner's Zigbee data at risk during upgrade or removal.
 
-How this is built and why: [0001](../../../docs/decisions/0001-native-dsm-package.md), [0003](../../../docs/decisions/0003-supervisor-and-processes.md), [0006](../../../docs/decisions/0006-data-and-secrets.md), [0001](../../../docs/decisions/0001-native-dsm-package.md).
+How this is built and why: [0001](../../../docs/decisions/0001-native-dsm-package.md), [0003](../../../docs/decisions/0003-supervisor-and-processes.md), [0006](../../../docs/decisions/0006-data-and-secrets.md), [0026](../../../docs/decisions/0026-package-source.md).
 
 ## Requirements
 
@@ -29,6 +29,18 @@ The package SHALL declare the DSM versions and architectures it supports, and on
 #### Scenario: Unsupported NAS
 - **WHEN** the NAS doesn't meet a declared requirement
 - **THEN** the install stops with a clear reason, and no partial setup remains
+
+### Requirement: Package source
+Released packages SHALL be offered through SynBee's own Package Center package source, so that an owner who adds it once can install SynBee from Package Center and is offered each new version as an update. The source SHALL offer a version only after its package can be downloaded and matches the build, SHALL NOT offer an older version than it already did, and SHALL NOT let Package Center install or upgrade SynBee without its wizard.
+
+#### Scenario: New version
+- **GIVEN** an owner added the package source and installed SynBee
+- **WHEN** a newer version is published
+- **THEN** Package Center offers it as an update, and installing it shows the upgrade wizard and keeps the owner's data
+
+#### Scenario: Download checked
+- **WHEN** the package Package Center downloads differs from the one the source describes
+- **THEN** Package Center doesn't install it
 
 ### Requirement: One package per architecture
 The package SHALL be built as one SPK per architecture, `x86_64` for Intel and AMD models and `armv8` for 64-bit ARM models, each holding only its own binaries. An architecture's SPK SHALL NOT be given to others before it has been installed and run on a NAS of that architecture.

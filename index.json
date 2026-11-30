@@ -1,0 +1,39 @@
+{
+ "packages": [
+  {
+   "package": "synbee",
+   "version": "1.1.1-0082",
+   "dname": "SynBee",
+   "desc": "SynBee is a private Zigbee hub on your NAS: add Zigbee switches, lights, sensors and remotes, group them by room, run actions and WHEN / IF / THEN automations, all without a vendor cloud. Needs a network Zigbee coordinator such as the SMLIGHT SLZB-06M. Bundles Node.js, Zigbee2MQTT 2.14.3 and an MQTT broker.",
+   "link": "https://github.com/jkijewski/synbee/releases/download/v1.1.1/synbee-1.1.1-0082-x86_64.spk",
+   "md5": "3a8edceda1461ca5cb6c454eb0fa7a9f",
+   "size": 72273920,
+   "thumbnail": [
+    "https://jkijewski.github.io/synbee/icons/synbee-1.1.1-0082-64.png",
+    "https://jkijewski.github.io/synbee/icons/synbee-1.1.1-0082-256.png"
+   ],
+   "thumbnail_retina": [
+    "https://jkijewski.github.io/synbee/icons/synbee-1.1.1-0082-256.png",
+    "https://jkijewski.github.io/synbee/icons/synbee-1.1.1-0082-256.png"
+   ],
+   "snapshot": [
+    "https://jkijewski.github.io/synbee/screenshots/devices.png",
+    "https://jkijewski.github.io/synbee/screenshots/rooms.png",
+    "https://jkijewski.github.io/synbee/screenshots/actions.png",
+    "https://jkijewski.github.io/synbee/screenshots/automation-editor.png",
+    "https://jkijewski.github.io/synbee/screenshots/gateway.png",
+    "https://jkijewski.github.io/synbee/screenshots/app-users.png"
+   ],
+   "qinst": false,
+   "qupgrade": false,
+   "qstart": false,
+   "deppkgs": null,
+   "conflictpkgs": null,
+   "changelog": "Automations and actions that use a check or a sensor group are listed under the rooms of the devices behind it and the room it's shown in, instead of Not assigned",
+   "maintainer": "Jacek Kijewski",
+   "maintainer_url": "https://github.com/jkijewski/synbee",
+   "distributor": "Jacek Kijewski",
+   "distributor_url": "https://github.com/jkijewski/synbee"
+  }
+ ]
+}

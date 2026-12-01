@@ -7,7 +7,7 @@ The short reference for installing, updating and removing SynBee. For a step-by-
 ## What you need
 
 - A Synology NAS with **DSM 7.2 or later**, an Intel or AMD model (`x86_64`). A package for 64-bit ARM models (`armv8`) can be built, but it isn't tested on hardware and isn't published.
-- A **network Zigbee coordinator** with a fixed address on your LAN, for example an SMLIGHT SLZB-06M with EmberZNet firmware. Note its address and port (often `6638`) from its own web page, and make sure nothing else is connected to it.
+- A **network Zigbee coordinator** with a fixed address on your LAN, for example an SMLIGHT SLZB-06M with EmberZNet firmware. Note its address and port (often `6638`) from its own web page, and make sure nothing else is connected to it. [Setting up the gateway](gateway-setup.md) prepares a new one step by step.
 - About 250 MB of disk space.
 
 ## Install

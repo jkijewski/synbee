@@ -57,7 +57,7 @@ The words you will meet in SynBee:
 ## 2. What you need
 
 - **A Synology NAS** with DSM 7.2 or later. Intel and AMD models are supported (a package for 64-bit ARM models is built, but not yet tested on hardware).
-- **A network Zigbee gateway** with EmberZNet firmware, such as the **SMLIGHT SLZB-06M** or **SLZB-06MU**, connected to your router with a cable. Give it a fixed address in your router (a "DHCP reservation"), so it keeps its address.
+- **A network Zigbee gateway** with EmberZNet firmware, such as the **SMLIGHT SLZB-06M** or **SLZB-06MU**, connected to your router with a cable. Give it a fixed address in your router (a "DHCP reservation"), so it keeps its address. For a new gateway, [Setting up the gateway](gateway-setup.md) walks through it: coordinator mode, firmware, security and connecting SynBee.
 - **Zigbee devices.** Most devices of most brands work: SynBee supports everything [Zigbee2MQTT supports](https://www.zigbee2mqtt.io/supported-devices/).
 - About 250 MB of space on the NAS.
 
@@ -99,7 +99,7 @@ Open **Administration → Gateway**. When SynBee reaches your gateway, it shows 
 
 ![The Gateway page](images/guide/gateway.png)
 
-Here you see your Zigbee network: its address, firmware, radio channel and the number of devices. If you left the address empty during installation, enter it here.
+Here you see your Zigbee network: its address, firmware, radio channel and the number of devices. If you left the address empty during installation, enter it here. If it doesn't connect, check the gateway against [Setting up the gateway](gateway-setup.md).
 
 Do two things right after connecting:
 

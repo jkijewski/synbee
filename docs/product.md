@@ -44,7 +44,7 @@ Many homes already have a Synology NAS that is always on. SynBee turns it into t
 
 ## Main user journeys
 
-**Setting up.** Connect the coordinator to the network. Install SynBee from Package Center, give it the coordinator's address, open it from the DSM menu, and set the admin password. See [installation](installation.md).
+**Setting up.** Connect the coordinator to the network and set it up as a Zigbee coordinator (see [setting up the gateway](gateway-setup.md)). Install SynBee from Package Center, give it the coordinator's address, open it from the DSM menu, and set the admin password. See [installation](installation.md).
 
 **Adding devices.** Open "Add devices" and put the device in pairing mode. It appears as a new device to name and put in a room.
 
@@ -54,7 +54,7 @@ Many homes already have a Synology NAS that is always on. SynBee turns it into t
 
 **Using the app.** On the App users page, add a member and choose "Pair a phone". Scan the QR code in the app, at home or away. The member can use everything until the owner takes something away.
 
-**Recovering from a failed coordinator.** Disconnect the old unit, connect a new one of the same kind, and run "Replace the gateway" on the Gateway page. The network is restored from the backup, and devices carry on without pairing again.
+**Recovering from a failed coordinator.** Disconnect the old unit, connect a new one of the same kind, and run "Replace the gateway" on the Gateway page (see [setting up the gateway](gateway-setup.md#taking-over-an-existing-network-restore-the-backup)). The network is restored from the backup, and devices carry on without pairing again.
 
 ## Scope
 

@@ -24,7 +24,7 @@ SynBee turns a Synology NAS into a private Zigbee hub. It controls Zigbee switch
 ## Requirements
 
 - Synology NAS with DSM 7.2 or later. Intel and AMD models are supported; a 64-bit ARM build exists but is untested.
-- A network Zigbee coordinator, for example an SMLIGHT SLZB-06M with EmberZNet firmware.
+- A network Zigbee coordinator, for example an SMLIGHT SLZB-06M with EmberZNet firmware. [Setting up the gateway](docs/gateway-setup.md) prepares a new one step by step.
 
 ## Installing
 
@@ -42,6 +42,7 @@ Then install SynBee from **Community** in Package Center, which also offers its 
 | --- | --- |
 | [User guide](docs/user-guide.md) | Concepts, installing, pairing, rooms, actions, automations, the phone app: step by step, with pictures |
 | [Installation](docs/installation.md) | Installing, first steps, router, updating, uninstalling |
+| [Setting up the gateway](docs/gateway-setup.md) | Preparing a new SLZB gateway: fixed address, coordinator mode and firmware, security, connecting SynBee, new network or restore |
 | [Importing from Tuya](docs/import-from-tuya.md) | Bringing devices and automations over from a Tuya gateway |
 | [Product](docs/product.md) | What SynBee is for, goals, status |
 | [Architecture](docs/architecture.md) | Processes, modules, data and security model |

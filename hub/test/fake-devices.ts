@@ -120,6 +120,11 @@ export class FakeDevices extends EventEmitter implements DeviceControl, GroupCon
   async removeGroup(group: number): Promise<void> {
     this.groupList = this.groupList.filter((g) => g.id !== group);
   }
+  async renameGroup(group: number, display: string): Promise<void> {
+    const g = this.groupList.find((x) => x.id === group);
+    if (!g) throw new CommandError('Unknown group', 404);
+    g.friendly_name = display;
+  }
   async groupCommand(group: number, values: Record<string, unknown>): Promise<void> {
     const g = this.groupList.find((x) => x.id === group);
     if (!g) throw new CommandError('Unknown group', 404);

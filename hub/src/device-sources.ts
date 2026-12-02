@@ -190,6 +190,13 @@ export class DeviceSources extends EventEmitter implements DeviceControl, GroupC
     for (const { entry, group: g } of this.parts(group)) await entry.source.removeGroup(g.id);
   }
 
+  /** Every part is renamed, so the parts keep one name and stay one group. */
+  async renameGroup(group: number, display: string): Promise<void> {
+    const parts = this.parts(group);
+    if (parts.length === 0) throw new CommandError('Unknown group', 404);
+    for (const { entry, group: g } of parts) await entry.source.renameGroup(g.id, display);
+  }
+
   /** Each part gets the command on its own source, at the same time. */
   async groupCommand(group: number, values: Record<string, unknown>): Promise<void> {
     const parts = this.parts(group);

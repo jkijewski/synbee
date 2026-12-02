@@ -24,7 +24,9 @@ const choiceLabel = (c: { name: string; channelName?: string }) => (c.channelNam
 export function Groups() {
   const [groups, setGroups] = useState<LightGroup[] | null>(null);
   const [devices, setDevices] = useState<DeviceRow[]>([]);
-  const [editing, setEditing] = useState<{ id?: number; name: string; members: Pick[]; create: boolean } | null>(null);
+  // The group being made or edited: its name and members in one place. `was` is what an existing group had, to send
+  // only what changed (a new name keeps the group's id, so its actions and rules keep working).
+  const [editing, setEditing] = useState<{ id?: number; name: string; members: Pick[]; create: boolean; was?: { name: string; members: Pick[] } } | null>(null);
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const { rooms, membership } = useRooms(groups);
   // What can be in a group: lights, switches and plugs, and each on/off channel of a multi-channel switch.
@@ -63,16 +65,19 @@ export function Groups() {
 
   const save = async () => {
     if (!editing) return;
-    const members = editing.members;
-    const done = await call(() =>
-      editing.id === undefined
-        ? api('POST', '/api/groups', { name: editing.name, members })
-        : editing.create
-          ? api('POST', `/api/groups/${editing.id}/create`, { members })
-          : api('PUT', `/api/groups/${editing.id}/members`, { members }),
-    );
+    const { id, members, was } = editing;
+    const name = editing.name.trim();
+    const sameMembers = (a: Pick[], b: Pick[]) => a.map(keyOf).sort().join() === b.map(keyOf).sort().join();
+    const done = await call(async () => {
+      if (id === undefined) return api('POST', '/api/groups', { name, members });
+      if (was && name !== was.name) await api('PATCH', `/api/groups/${id}`, { name });
+      if (editing.create) return api('POST', `/api/groups/${id}/create`, { members });
+      if (!was || !sameMembers(members, was.members)) await api('PUT', `/api/groups/${id}/members`, { members });
+    }, `${name} saved.`);
     if (done) setEditing(null);
   };
+  const edit = (g: LightGroup, members: Pick[], create: boolean) =>
+    setEditing({ id: g.id, name: g.name, members, create, was: { name: g.name, members: g.created ? g.members.map(pickOf) : [] } });
 
   const joined = devices.filter((d) => d.status === 'joined');
   const setMembers = (g: LightGroup, members: Pick[], ok: string) => call(() => api('PUT', `/api/groups/${g.id}/members`, { members }), ok);
@@ -88,14 +93,11 @@ export function Groups() {
       {message && <p className={message.error ? 'text-danger' : 'text-success'}>{message.text}</p>}
       {editing && (
         <div className="step">
-          {editing.id === undefined ? (
-            <label>
-              Name
-              <input className="form-control form-control-sm" value={editing.name} maxLength={60} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
-            </label>
-          ) : (
-            <strong>{editing.name}</strong>
-          )}
+          {editing.was && <strong>{editing.create ? `Create ${editing.was.name}` : `Edit ${editing.was.name}`}</strong>}
+          <label>
+            Name
+            <input className="form-control form-control-sm" value={editing.name} maxLength={60} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+          </label>
           <p className="muted small">Devices in the group (only devices that have moved can be chosen):</p>
           {lights.length === 0 && <p className="muted small">No lights or switches have joined yet.</p>}
           {byRoom(lights).map(([room, list]) => (
@@ -122,8 +124,8 @@ export function Groups() {
             </fieldset>
           ))}
           <div className="line">
-            <button className="btn btn-primary btn-sm" disabled={editing.members.length === 0} onClick={() => void save()}>
-              {editing.create ? 'Create the group' : 'Save members'}
+            <button className="btn btn-primary btn-sm" disabled={editing.members.length === 0 || editing.name.trim() === ''} onClick={() => void save()}>
+              {editing.create ? 'Create the group' : 'Save'}
             </button>
             <button className="btn btn-outline-secondary btn-sm" onClick={() => setEditing(null)}>Cancel</button>
           </div>
@@ -237,13 +239,13 @@ export function Groups() {
               {!g.created && plannedReady && <span className="text-success small">All its likely bulbs have moved: it can be created now.</span>}
               <div className="line">
                 {g.created ? (
-                  <>
-                    <button className="btn btn-outline-secondary btn-sm" onClick={() => setEditing({ id: g.id, name: g.name, members: g.members.map(pickOf), create: false })}>Members</button>
-                  </>
+                  <button className="btn btn-outline-secondary btn-sm" aria-label={`Edit ${g.name}`} onClick={() => edit(g, g.members.map(pickOf), false)}>
+                    Edit
+                  </button>
                 ) : (
                   <button
                     className="btn btn-primary btn-sm"
-                    onClick={() => setEditing({ id: g.id, name: g.name, members: g.plannedMembers.filter((m) => joined.some((d) => d.ieee === m.ieee)).map((m) => ({ ieee: m.ieee })), create: true })}
+                    onClick={() => edit(g, g.plannedMembers.filter((m) => joined.some((d) => d.ieee === m.ieee)).map((m) => ({ ieee: m.ieee })), true)}
                   >
                     Create…
                   </button>

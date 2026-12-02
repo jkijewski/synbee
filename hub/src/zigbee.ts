@@ -238,6 +238,20 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
     await this.request('group/remove', { id: String(group) });
   }
 
+  /**
+   * Renames a group in Zigbee2MQTT to the ASCII form of a new display name, and takes the new name over at once, as for
+   * a device (renameTo). A display name with the same ASCII form needs no request.
+   */
+  async renameGroup(group: number, display: string): Promise<void> {
+    const g = this.groupList.find((x) => x.id === group);
+    if (!g) throw new CommandError('Unknown group', 404);
+    const to = z2mFriendlyName(display);
+    if (g.friendly_name === to) return;
+    if (this.groupList.some((x) => x !== g && x.friendly_name === to)) throw new CommandError('A group with this name already exists', 409);
+    const reply = await this.request('group/rename', { from: g.friendly_name, to });
+    g.friendly_name = typeof reply.to === 'string' && reply.to ? reply.to : to;
+  }
+
   /** Properties a group can be set to: a light member's, else its first member's on/off (group-members.ts). */
   groupProperties(group: number): ExposedProperty[] {
     const g = this.groupList.find((x) => x.id === group);

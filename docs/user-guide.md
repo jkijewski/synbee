@@ -165,7 +165,7 @@ A **light group** switches several lights together, in one radio message, so the
 
 ![Light groups](images/guide/light-groups.png)
 
-Use a light group wherever you want "all the living room lights": in actions, in automations, and from the group's own controls. You can add and remove lights later.
+Use a light group wherever you want "all the living room lights": in actions, in automations, and from the group's own controls. Add or remove a light with the **✕** and **Add a light or switch…** on the group's card, or choose **Edit** to change its name and lights in one place. A renamed group stays the same group: the actions, automations and rooms that use it keep working.
 
 A group can also hold switches and plugs, and single channels of a multi-channel switch, listed as "device · channel" (with your channel labels, such as "biurko komputerowe · LED").
 

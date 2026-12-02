@@ -210,6 +210,15 @@ export async function startSimulator(options: { port?: number; devices?: SimDevi
       publishGroups();
       return respond({ id: body.id });
     }
+    if (command === 'group/rename') {
+      const g = findGroup(body.from);
+      if (!g || typeof body.to !== 'string' || body.to === '') return respond({}, "Group doesn't exist");
+      if (groups.some((x) => x !== g && x.friendly_name === body.to)) return respond({}, `Friendly name (${body.to}) is already in use`);
+      const from = g.friendly_name;
+      g.friendly_name = body.to;
+      publishGroups();
+      return respond({ from, to: body.to });
+    }
     if (command === 'group/members/add' || command === 'group/members/remove') {
       const g = findGroup(body.group);
       const d = devices.find((x) => x.ieee_address === body.device || x.friendly_name === body.device);

@@ -4,7 +4,7 @@ import { CommandError } from '../ports.js';
 import { groupChoices, groupWords, memberWords } from '../group-members.js';
 import { idParam, type RouteContext } from './context.js';
 
-// Light groups: create, plan, members and commands, and what can be a member.
+// Light groups: create, plan, rename, members and commands, and what can be a member.
 export function registerGroupRoutes(app: FastifyInstance, ctx: RouteContext): void {
   const { groups, control, devices, iconOf, labelsOf } = ctx;
   // What the group's members show: "Off", the one look they share, or how many are on (0008).
@@ -43,6 +43,10 @@ export function registerGroupRoutes(app: FastifyInstance, ctx: RouteContext): vo
   // Creates a planned group, such as one imported from Tuya, in Zigbee2MQTT once its devices have moved.
   app.post<{ Params: { id: string }; Body: { members?: unknown } }>('/api/groups/:id/create', async (req, reply) =>
     groupReply(reply, () => groups.create({ id: idParam(req.params.id), members: req.body?.members })),
+  );
+  // A new name; the group keeps its id, so whatever uses it keeps working.
+  app.patch<{ Params: { id: string }; Body: { name?: unknown } }>('/api/groups/:id', async (req, reply) =>
+    groupReply(reply, () => groups.rename(idParam(req.params.id), req.body?.name)),
   );
   app.put<{ Params: { id: string }; Body: { members?: unknown } }>('/api/groups/:id/members', async (req, reply) =>
     groupReply(reply, async () => {

@@ -199,6 +199,31 @@ export class LightGroups {
     }
   }
 
+  /**
+   * Gives a group a new name. Its id stays, so the actions, rules, rooms and tiles that use it keep working; a group in
+   * Zigbee2MQTT is renamed there too, before the hub's name changes.
+   */
+  async rename(id: number, raw: unknown): Promise<{ id: number; name: string }> {
+    const name = cleanName(raw);
+    const row = this.db.prepare('SELECT name, z2m_id FROM light_groups WHERE id = ?').get(id) as { name: string; z2m_id: number | null } | undefined;
+    if (!row) throw new GroupError('Unknown group', 404);
+    if (name === row.name) return { id, name };
+    if (this.db.prepare('SELECT 1 FROM light_groups WHERE name = ? AND id != ?').get(name, id)) throw new GroupError('A group with this name already exists', 409);
+    if (row.z2m_id !== null) {
+      if (!this.zigbee?.connected()) throw new GroupError('Zigbee2MQTT is not connected', 503);
+      const groupId = row.z2m_id;
+      if (this.zigbee.groups().some((g) => g.id === groupId)) {
+        try {
+          await this.zigbee.renameGroup(groupId, name);
+        } catch (err) {
+          throw new GroupError((err as Error).message, err instanceof CommandError ? err.status : 502);
+        }
+      }
+    }
+    this.db.prepare('UPDATE light_groups SET name = ? WHERE id = ?').run(name, id);
+    return { id, name };
+  }
+
   async remove(id: number): Promise<void> {
     const row = this.db.prepare('SELECT z2m_id FROM light_groups WHERE id = ?').get(id) as { z2m_id: number | null } | undefined;
     if (!row) throw new GroupError('Unknown group', 404);

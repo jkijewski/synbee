@@ -92,5 +92,7 @@ export interface GroupControl {
   addGroupMember(group: number, ieee: string, endpoint?: number): Promise<void>;
   removeGroupMember(group: number, ieee: string, endpoint?: number): Promise<void>;
   removeGroup(group: number): Promise<void>;
+  /** Gives a group the Zigbee2MQTT name for a new display name; its id, members and everything using it stay. */
+  renameGroup(group: number, display: string): Promise<void>;
   groupCommand(group: number, values: Record<string, unknown>): Promise<void>;
 }

@@ -10,7 +10,8 @@ The mobile app is for the people who live in the home. It must be simple to set 
 - **No passwords in the app.** A phone proves who it is with a token it receives once, when it is paired. The hub keeps only the token's SHA-256 hash.
 - **Pairing by QR code, at home or away.** The owner chooses "Pair a phone" for a member. The QR code (and a short code to type) holds the hub's home addresses, its outside address when the app may be used away from home, the fingerprint of its key, and a one-time code valid for 10 minutes. Pairing is accepted from anywhere: the one-time code (50 bits, used once, attempts limited per address) is the protection.
 - **Away from home per phone.** Each phone has its own "Away from home" switch: off for a phone paired at home, on for one paired away from home, since it is evidently meant to be used there.
-- **Permissions are revocations.** A member may use every action and room, including new ones, until the owner revokes one. Devices follow their main room.
+- **Permissions are revocations.** A new member may use every existing action and room until the owner revokes one. Devices follow their main room.
+- **New actions and rooms per member:** "allowed", or "hidden until I allow them", the default for a new member, so a child's phone doesn't gain the garage door the day the owner adds it. For "hidden", database triggers add the revocation whenever an action or room is created, by any part of the hub (the web page, the Tuya import). Members from before this choice keep "allowed", which is what they had.
 - **No admin in the app.** Members, permissions and phones are managed only in the web interface, behind the owner's sign-in.
 
 ## Alternatives considered

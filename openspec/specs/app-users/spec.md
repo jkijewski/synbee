@@ -13,22 +13,28 @@ The owner SHALL be able to add, rename and remove members in the web interface. 
 
 #### Scenario: Adding a member
 - **WHEN** the owner adds the member "Jacek"
-- **THEN** "Jacek" is listed with no paired phones and access to everything
+- **THEN** "Jacek" is listed with no paired phones, access to every existing action and room, and new actions and rooms hidden until the owner allows them
 
 #### Scenario: Duplicate name
 - **WHEN** the owner adds "jacek" while "Jacek" exists
 - **THEN** it is refused with a message naming the existing member
 
 ### Requirement: Permissions per action and room
-A member SHALL be allowed every action and every room by default, including actions and rooms created later. The owner SHALL be able to revoke, and later restore, single actions and single rooms for a member. A device SHALL be visible to a member when its main room is allowed; a device without a room SHALL be visible unless the owner revokes "devices without a room".
+A new member SHALL be allowed every existing action and room. Each member SHALL have a choice for actions and rooms created later, shown on the App users page: "allowed", or "hidden until I allow them", the default for a new member. The owner SHALL be able to revoke, and later restore, single actions and single rooms for a member. A device SHALL be visible to a member when its main room is allowed; a device without a room SHALL be visible unless the owner revokes "devices without a room".
 
 #### Scenario: Revoking a room
 - **GIVEN** the member "Anna" with access to everything
 - **WHEN** the owner revokes the room "Garage" for her
 - **THEN** her app no longer lists the devices whose main room is "Garage", and every other room is unchanged
 
-#### Scenario: New action
-- **WHEN** the owner creates a new action after revoking one action for "Anna"
+#### Scenario: New action, hidden
+- **GIVEN** the member "Anna" with new actions and rooms "hidden until I allow them"
+- **WHEN** the owner creates a new action
+- **THEN** it is not in her app until the owner allows it for her
+
+#### Scenario: New action, allowed
+- **GIVEN** the member "Kasia" with new actions and rooms "allowed"
+- **WHEN** the owner creates a new action after revoking one action for her
 - **THEN** the new action is allowed for her
 
 #### Scenario: Removed room or action

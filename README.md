@@ -65,7 +65,7 @@ npm run build
 SIM=1 SIM_LIGHTS=1 SIM_SENSORS=1 HUB_DATA=/tmp/synbee-dev node supervisor/supervisor.mjs
 ```
 
-Then open http://127.0.0.1:8090. To build the DSM package, run `package/synbee-spk/build.sh 1.0.0-0001 x86_64`.
+Then open https://127.0.0.1:8090. To build the DSM package, run `package/synbee-spk/build.sh 1.0.0-0001 x86_64`.
 
 ## Support
 

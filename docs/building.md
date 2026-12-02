@@ -17,7 +17,7 @@ Build once (`npm run build`), then run the hub against the Zigbee2MQTT simulator
 SIM=1 SIM_LIGHTS=1 SIM_SENSORS=1 HUB_DATA=/tmp/synbee-dev node supervisor/supervisor.mjs
 ```
 
-Then open `http://127.0.0.1:8090` and set a password. `npm run dev:web` serves the web UI with live reload.
+Then open `https://127.0.0.1:8090`, accept the browser's warning about the hub's self-signed certificate, and set a password: with the simulator (or `HUB_WEB_SETUP=1`) the first password is set in the browser, while a package takes it from the install wizard. `npm run dev:web` serves the web UI with live reload.
 
 Adding a kind of device property: see [adding a feature](adding-a-feature.md). The architecture rules are checked by `hub/test/architecture.test.ts`.
 

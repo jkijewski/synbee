@@ -17,8 +17,8 @@ How SynBee is put together. The reasons behind each part are in the [decision re
  │  └──┬──────┬──┘           └──────────────┘            │
  └─────┼──────┼──────────────────────────────────────────┘
        │      │
-   :8090      :8443 (TLS)
-   web        phone app
+   :8090      :8443
+   web, TLS   phone app, TLS
    home only  home, and away when allowed
 ```
 
@@ -70,9 +70,10 @@ React, served by the hub from `hub/dist-web`, one page per area in `hub/web/src/
 
 | What | Where | Why |
 | --- | --- | --- |
-| Hub database (`hub.db`) and room photos | `synbee` folder in the shared folder chosen at install | Backed up with DSM's tools; no secrets |
-| TLS key of the app listener, MQTT password, coordinator address, gateway web logins, the Synology Chat webhook | Package's private folder (`/var/packages/synbee/var/secrets`) | Not readable through a share |
-| Safety copies before upgrades: `hub.db.before-v…` next to the database, Zigbee2MQTT data in `…/var/snapshots` | Last 3 of each | A way back from a bad upgrade |
+| Room photos, and `hub-backup.db`: a daily copy of the database without the password hash, sessions, pairing codes and phone tokens | `synbee` folder in the shared folder chosen at install | Backed up with DSM's tools; no secrets |
+| Hub database (`hub.db`): devices, rooms, actions, rules, history, and the admin password hash, sessions and phone token hashes | Package's private folder (`/var/packages/synbee/var/hub`) | Accounts not readable or changeable through a share |
+| TLS key of both listeners, MQTT password, coordinator address, gateway web logins, the Synology Chat webhook | Package's private folder (`/var/packages/synbee/var/secrets`) | Not readable through a share |
+| Safety copies before upgrades: `hub.db.before-v…` next to the database, Zigbee2MQTT data in `…/var/snapshots` | Last 3 of each; the database copies downloadable without secrets on the Status page | A way back from a bad upgrade |
 | Zigbee2MQTT data: configuration with the network key, coordinator backup, device database | Package's private folder (`…/var/zigbee2mqtt`) | Every copy of the network key stays private |
 | Logs | Package's private folder (`…/var/logs`), shown in the Status page with key lines hidden | |
 
@@ -80,11 +81,12 @@ See [0006](decisions/0006-data-and-secrets.md) and [0007](decisions/0007-gateway
 
 ## Security model
 
-- **One listener (8090), home network only:** private source addresses only; home host names only (no DNS rebinding); same-origin changes only; owner sign-in for every API route except health and sign-in, checked on the matched route ([0005](decisions/0005-home-network-only.md)).
-- **App listener (8443):** TLS with the hub's own key, pinned by the app from the pairing QR code; only the app API, described in [`openapi/app-api.json`](../openapi/app-api.json); rate limits; a revocable token per paired phone, stored as a hash; nothing that changes configuration. From outside the home network only when the owner switches on "Using the app away from home" and allows that phone; pairing works from anywhere with a one-time code ([0020](decisions/0020-app-members-and-pairing.md), [0021](decisions/0021-app-api.md)).
+- **One listener (8090), HTTPS, home network only:** the hub's own key and certificate, plain HTTP only redirected; the home network is loopback, the NAS's own subnets and networks the owner adds, never a request through a proxy; home host names only (no DNS rebinding); same-origin changes only; owner sign-in (`Secure` cookie) for every API route except health and sign-in, checked on the matched route; the admin password set only in the package wizard ([0005](decisions/0005-home-network-only.md)).
+- **App listener (8443):** TLS with the hub's own key, pinned by the app from the pairing QR code, its certificate renewed with the same key; only the app API, described in [`openapi/app-api.json`](../openapi/app-api.json); rate limits; a revocable token per paired phone, stored as a hash; nothing that changes configuration. From outside the home network only when the owner switches on "Using the app away from home" and allows that phone; pairing works from anywhere with a one-time code ([0020](decisions/0020-app-members-and-pairing.md), [0021](decisions/0021-app-api.md)).
 - **Router:** the web port is never forwarded; the app port only for using the app away from home.
 - **Gateways:** SynBee checks and hardens each SLZB gateway's own protections with its web login ([0007](decisions/0007-gateway-backup-and-replacement.md)).
-- **Package:** runs as its own unprivileged user; the broker and Zigbee2MQTT listen on 127.0.0.1 only; secrets outside every share.
+- **Package:** runs as its own unprivileged user; the broker and Zigbee2MQTT listen on 127.0.0.1 only; secrets and the database outside every share.
+- **Outgoing:** the Synology Chat webhook's certificate is pinned when saved, unless a CA vouches for it ([0025](decisions/0025-alerts-through-synology-chat.md)).
 - **Risky actions:** unlocking asks first; downloading the network backup needs the admin password and a passphrase; changing the Zigbee channel needs a confirmation.
 
 ## How a button press becomes a light change

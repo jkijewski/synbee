@@ -25,13 +25,17 @@ SynBee installs from its own package source, which you add to Package Center onc
    - **Where to keep data:** a shared folder (default `synbee`). It's created if it doesn't exist; SynBee uses a `synbee` folder inside it.
    - **Ports:** the web interface port (default 8090) and the phone app port (default 8443). A port already in use on the NAS is refused.
    - **Zigbee coordinator:** its address as `host:port`, or empty to set it later on the Gateway page.
-4. When the install finishes, open **SynBee** from the DSM main menu, or go to `http://<NAS address>:8090`. Set the admin password (at least 10 characters).
+   - **Admin password:** the password for SynBee's web interface, twice, at least 10 characters. Only DSM administrators can run this wizard, so nobody else on your network can set it. Leave "Restore the database from hub-backup.db" unticked unless you are [restoring from a backup](#restoring-from-a-backup).
+4. When the install finishes, open **SynBee** from the DSM main menu, or go to `https://<NAS address>:8090`, and sign in with that password.
+5. **The first time, the browser warns about the certificate** ("Your connection is not private", "Warning: Potential Security Risk Ahead" or "This connection is not private"). SynBee encrypts the connection with its own certificate, made on your NAS, which no public authority has signed. Check that the address is your NAS's, then choose **Advanced → Proceed to …** (Chrome, Edge), **Advanced → Accept the Risk and Continue** (Firefox) or **Show Details → visit this website** (Safari). The browser remembers it. Expect the warning again only in another browser, or if the NAS's address changes.
 
 **Without the source:** download `synbee-<version>-x86_64.spk` from [GitHub releases](https://github.com/jkijewski/synbee/releases), and install it in **Package Center → Manual Install**. The wizard is the same. Updates then come the same way, by installing the next file.
 
 The source offers the package for Intel and AMD models (`x86_64`) only. Package Center may list it on other models too, but the package itself says it is for `x86_64`, so don't install it there.
 
-Open SynBee by the NAS's IP address or its local name (`nas.local`, `nas`, …). If you use another name that points to the NAS, add it to the `HUB_ALLOWED_HOSTS` setting; otherwise SynBee refuses it, as a protection against malicious web pages.
+Open SynBee by the NAS's IP address or its local name (`nas.local`, `nas`, …). If you use another name that points to the NAS, add it to the `HUB_ALLOWED_HOSTS` setting; otherwise SynBee refuses it, as a protection against malicious web pages. An address starting with `http://` is sent on to `https://`.
+
+The web interface opens only from your home network: the networks the NAS itself is on. A computer on another of your networks (another VLAN or subnet) needs its network added under **Status → Home network**, for example `192.168.20.0/24`. SynBee is never reachable through a reverse proxy.
 
 ## First steps
 
@@ -47,11 +51,11 @@ Open SynBee by the NAS's IP address or its local name (`nas.local`, `nas`, …).
 
 ## Phone app
 
-On the **App users** page, add a member for each person, then choose **Pair a phone** and scan the QR code in the SynBee app, at home or away. Each member can use every action and room until you take something away there. A lost phone is revoked on the same page.
+On the **App users** page, add a member for each person, then choose **Pair a phone** and scan the QR code in the SynBee app, at home or away. A new member can use every action and room that exists, until you take something away there; actions and rooms you add later stay hidden from them until you allow them (each member has a "New actions and rooms" choice). A lost phone is revoked on the same page.
 
 ## Updating
 
-When a new version is out, Package Center lists SynBee under **Installed → Available updates**, with what changed. Package Center reads its sources on its own schedule, not each time you open it, so a new version can take a while to appear. Download a coordinator backup first, then choose **Update**. The upgrade wizard asks whether to keep the hub's admin password. Data, the password and keys are kept, and SynBee saves a copy of its database and Zigbee data before changing them.
+When a new version is out, Package Center lists SynBee under **Installed → Available updates**, with what changed. Package Center reads its sources on its own schedule, not each time you open it, so a new version can take a while to appear. Download a coordinator backup first, then choose **Update**. The upgrade wizard offers to set a new admin password; leave both fields empty to keep the current one. Data, the password and keys are kept, and SynBee saves a copy of its database and Zigbee data before changing them.
 
 Leave **Package Center → Settings → Auto-update** at important versions only (DSM's default), so that you can download a coordinator backup before SynBee is updated.
 
@@ -59,7 +63,19 @@ DSM refuses an older version over a newer one. To go back, follow **Status → U
 
 ## Forgotten password
 
-Run the package's upgrade wizard (install the same or a newer package again) and choose **Reset the hub's admin password**. Devices, actions and automations are kept.
+Run the package's upgrade wizard (install the same or a newer package again) and enter a new password, twice, in its **Admin password** step. Devices, actions and automations are kept; everyone signed in to the web interface is signed out.
+
+## Backups and restoring
+
+SynBee keeps its database, with the admin password and the phones' keys, in the package's own folder, which no shared folder can reach. Every day it also writes `hub-backup.db` into its data folder (the `synbee` folder in the shared folder you chose): a copy of the devices, rooms, actions, automations and history, without the password or the phones' keys. Back up that shared folder with Hyper Backup or snapshots, like any other.
+
+### Restoring from a backup
+
+1. Put the `hub-backup.db` you want back into the `synbee` folder of SynBee's shared folder, for example with Hyper Backup's restore or File Station.
+2. In Package Center, install the SynBee package again (the same or a newer version). In the wizard's **Admin password** step, enter a new admin password and tick **Restore the database from hub-backup.db**.
+3. SynBee starts with the restored data. The database it replaced is kept in the package's folder. Pair the phones again on the **App users** page.
+
+The Zigbee network itself (its key and the devices' pairings) is not in this copy; it is restored from the coordinator backup on the Gateway page ([setting up the gateway](gateway-setup.md#taking-over-an-existing-network-restore-the-backup)).
 
 ## Uninstalling
 

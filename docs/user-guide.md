@@ -75,13 +75,16 @@ SynBee comes from its own package source, which you add to Package Center once. 
    - **Where to keep data:** a shared folder for SynBee's data (devices, rooms, actions, automations and history). The default `synbee` is fine. Keys never go into it; they stay in SynBee's private folder.
    - **Ports:** keep the defaults, **8090** for the web interface and **8443** for the phone app.
    - **Zigbee coordinator:** your gateway's address and port, for example `192.168.1.30:6638`. You find both on the gateway's own web page. You can also leave it empty and set it later.
+   - **Admin password:** choose the password that protects all of SynBee's settings, at least 10 characters, and type it twice. Write it down somewhere safe. Leave **Restore the database from hub-backup.db** unticked.
 5. Finish the wizard. SynBee starts by itself.
 
 ## 4. Sign in
 
-Open **SynBee** from the DSM main menu, or go to `http://<your NAS's address>:8090` in your browser.
+Open **SynBee** from the DSM main menu, or go to `https://<your NAS's address>:8090` in your browser.
 
-The first time, SynBee asks you to **choose an admin password** (at least 10 characters). This password protects all of SynBee's settings; write it down somewhere safe.
+**The first time, your browser warns that the connection isn't private.** That is expected: SynBee encrypts the connection with its own certificate, made on your NAS, and no public authority has signed it. Check that the address is your NAS's, then choose **Advanced** and **Proceed to …** (Chrome, Edge), **Accept the Risk and Continue** (Firefox) or **visit this website** (Safari). The browser remembers your choice.
+
+Sign in with the admin password you chose in the wizard.
 
 ![The sign-in page](images/guide/sign-in.png)
 
@@ -89,9 +92,9 @@ The bar at the top has the everyday pages: **Devices, Rooms, Actions, Automation
 
 <img src="images/guide/administration-menu.png" alt="The Administration menu" width="640">
 
-> **Forgot the password?** In Package Center, install the SynBee package again (or a newer one) and tick **Reset the hub's admin password** in the wizard. Your devices, actions and automations are kept.
+> **Forgot the password?** In Package Center, install the SynBee package again (or a newer one) and enter a new password, twice, in the wizard's **Admin password** step. Your devices, actions and automations are kept.
 
-SynBee works only on your home network. Opening it from outside your home is refused, on purpose.
+SynBee works only on your home network: the networks your NAS is on. Opening it from outside your home is refused, on purpose. If a computer on another network of yours (another VLAN) should reach it too, add that network under **Status → Home network**.
 
 ## 5. Connect the gateway
 
@@ -296,7 +299,7 @@ You can also type the address and the code shown under the QR code instead of sc
 
 ### Choose what each person may use
 
-Open **What … may use** under a person. Everything is allowed until you untick it: a whole room, or single actions. A device is visible when its room is. New rooms and actions are allowed automatically. Status tiles have their own **In the app, for** ticks, on the page of each device, sensor group and check.
+Open **What … may use** under a person. Everything that exists when you add them is allowed until you untick it: a whole room, or single actions. A device is visible when its room is. Rooms and actions you create later are hidden from a new person until you tick them; to have them allowed automatically, set **New actions and rooms** to **allowed** for that person. Status tiles have their own **In the app, for** ticks, on the page of each device, sensor group and check.
 
 Tick **May pause alerts from the app** for people who may silence your alerts for a while (see the next section).
 

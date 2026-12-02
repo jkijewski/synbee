@@ -68,15 +68,26 @@ The package SHALL run as a non-privileged user; install, start, stop, upgrade an
 - **THEN** DSM's port list shows the web, phone app and internal message ports, the last marked as never to be opened or forwarded
 
 ### Requirement: Install wizard
-The install wizard SHALL ask for the data folder, the web interface port (default 8090), the phone app port (default 8443) and the coordinator address, and SHALL validate those values before use. The two ports SHALL differ, and both SHALL be above 1024 so that no root access is needed.
+The install wizard SHALL ask for the data folder, the web interface port (default 8090), the phone app port (default 8443), the coordinator address and the hub's admin password, and SHALL validate those values before use. The two ports SHALL differ, and both SHALL be above 1024 so that no root access is needed.
 
 #### Scenario: Port already in use
 - **WHEN** the owner enters a port that's already in use, or an invalid data folder
 - **THEN** the problem is reported and the package isn't started with that value
 
+#### Scenario: Passwords that don't match
+- **WHEN** the two admin passwords differ or are shorter than 10 characters
+- **THEN** the wizard reports it and nothing is installed
+
 #### Scenario: Coordinator address left empty
 - **WHEN** the owner leaves the coordinator address empty
 - **THEN** the install continues and the hub's first-run wizard asks for it
+
+### Requirement: Admin password from the wizard
+The install wizard SHALL ask for the hub's admin password twice, at least 10 characters, and the upgrade wizard SHALL offer to set a new one the same way. The password SHALL reach the hub only through an owner-only file in the private folder, deleted once hashed, and SHALL NOT appear in any log. The web interface SHALL NOT let anyone set the first password on the NAS.
+
+#### Scenario: Fresh install
+- **WHEN** someone on the home network opens a freshly installed hub
+- **THEN** it asks for the password the DSM administrator chose in the wizard, and offers no way to set one
 
 ### Requirement: Ports registered with DSM
 The package SHALL register its web port, its phone app port and its internal message port with DSM, none of them to be forwarded, so that they appear in DSM's firewall settings.
@@ -147,16 +158,23 @@ The package MUST NOT contain passwords, keys or tokens, and all its services SHA
 - **THEN** none of them runs as root
 
 ### Requirement: No secrets in the shared folder
-The package MUST NOT write any secret, or any file containing the Zigbee network key, to the shared data folder. The app listener's TLS key, the MQTT credentials and Zigbee2MQTT's whole data folder, including its configuration, coordinator backup and pre-update backups, SHALL live in the package's private folder.
+The package MUST NOT write any secret, password hash, session or token, or any file containing the Zigbee network key, to the shared data folder. The hub database and its upgrade copies, the TLS key, the MQTT credentials and Zigbee2MQTT's whole data folder SHALL live in the package's private folder.
 
 #### Scenario: Browsing the share
 - **WHEN** a DSM user with access to the shared folder browses it in File Station after setup, pairing and an update
-- **THEN** no key, no Zigbee2MQTT configuration and no coordinator backup is found
+- **THEN** no key, no password hash, no Zigbee2MQTT configuration and no coordinator backup is found
+
+### Requirement: Database copy in the share
+The hub SHALL write a daily copy of its database into the shared data folder (`hub-backup.db`) without the password hash, sessions, pairing codes and phone tokens. The install and upgrade wizards SHALL offer to restore from it, with a new admin password, keeping the replaced database in the private folder.
+
+#### Scenario: Restoring from a backup of the share
+- **WHEN** the owner puts a `hub-backup.db` from a backup in the data folder and installs SynBee with "Restore the database from hub-backup.db" and a new admin password
+- **THEN** the hub starts with that copy's devices, rooms, actions and rules, keeps the database it replaced in the private folder, and phones must be paired again
 
 ### Requirement: Safety copies around upgrades
-Before migrating a database that has data, the hub SHALL copy it next to itself (`hub.db.before-v<version>-<time>`), and the package SHALL copy each gateway's Zigbee2MQTT data into the private folder before every upgrade; the last 3 copies of each SHALL be kept. Migrations SHALL run in order, each all or nothing, and SHALL be logged. The Status page SHALL show the database version, the recent upgrades, the copies and how to go back to an older version.
+Before migrating a database that has data, the hub SHALL copy it next to itself in the private folder (`hub.db.before-v<version>-<time>`), and the package SHALL copy each gateway's Zigbee2MQTT data into the private folder before every upgrade; the last 3 copies of each SHALL be kept. Migrations SHALL run in order, each all or nothing, and be logged. The Status page SHALL show the database version, the recent upgrades, the copies (downloadable without secrets) and how to go back.
 
 #### Scenario: A wrong upgrade
 - **WHEN** an upgrade leaves the hub misbehaving
-- **THEN** the owner can stop SynBee, put `hub.db.before-v17-…` back as `hub.db`, and install the previous package, with every device, room, action and rule as before the upgrade
+- **THEN** the owner can download `hub.db.before-v17-…` from the Status page, put it in the data folder as `hub-backup.db`, and install the previous package with "Restore the database from hub-backup.db", with every device, room, action and rule as before the upgrade
 

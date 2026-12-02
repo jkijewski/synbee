@@ -20,4 +20,4 @@ npm test && npm run typecheck
 npm run dev
 ```
 
-`npm run dev` runs everything with the simulator, with data in `.dev-data/`. Open http://127.0.0.1:8090, set a password, and build rules under Automations.
+`npm run dev` runs everything with the simulator, with data in `.dev-data/`. Open https://127.0.0.1:8090, set a password, and build rules under Automations.

@@ -105,6 +105,13 @@ The owner SHALL be able to send notifications at or above a chosen level (alarms
 - **WHEN** the door stays open for 5 minutes
 - **THEN** the message appears in the Chat channel and the Synology Chat app shows it on the owner's phone
 
+### Requirement: Chat's certificate pinned
+When the webhook is saved, a certificate no CA vouches for (such as DSM's own) SHALL be pinned by its public key, and later posts SHALL go only to a server with that key; a CA-trusted certificate SHALL be checked as usual.
+
+#### Scenario: Certificate changed
+- **WHEN** Chat's server presents another key than when the webhook was saved
+- **THEN** nothing is posted, and the owner is told to save the webhook again
+
 ### Requirement: Pausing alerts
 The owner SHALL be able to allow a member to pause alerts. Such a member's app SHALL offer to pause alerts for an hour, eight hours or until 7:00, and to resume them. While paused, nothing SHALL be sent to Synology Chat, the inbox SHALL still record every notification, and the Notifications page SHALL show who paused and until when, with a way to resume. Members not allowed SHALL be refused.
 

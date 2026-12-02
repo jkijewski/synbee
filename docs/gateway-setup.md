@@ -99,6 +99,8 @@ You can also do steps 2 to 4 later from SynBee, which checks them for you: set t
 
 Also leave the gateway's own MQTT and Home Assistant features off. SynBee doesn't use them.
 
+**Keep it on a network your guests and smart gadgets can't reach.** The socket on port 6638 has no login of its own, and the IP whitelist checks only the sender's address, which another device on the same network can pretend to have. If your router has a guest network or VLANs, put the gateway and the NAS on the main (trusted) network, or on a VLAN or router port of their own, and keep guests and Wi-Fi gadgets (TVs, cameras, smart plugs) on another one that can't reach them.
+
 ## 5. Connect SynBee
 
 SynBee runs Zigbee2MQTT for you; you don't edit its configuration file. You give SynBee the address, and it starts Zigbee2MQTT with `tcp://ip-assigned-to-device:6638`, adapter `ember` and flow control off.

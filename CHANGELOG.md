@@ -9,6 +9,14 @@ Package versions are `X.Y.Z-NNNN`: the release, and a build number that only goe
 - Wall switches that are Zigbee end devices, such as the Aqara H1 without neutral, now switch with their light group
 - Edit a light group's name and members in one place; a renamed group keeps working in actions, automations and rooms
 - Guides for installing from SynBee's Package Center source and for setting up the gateway, from a new SLZB to SynBee connected
+- The web interface uses HTTPS with SynBee's own certificate; the browser warns once about it, and http:// addresses are sent on to https://
+- The admin password is set in the install wizard (and changed in the upgrade wizard), never by whoever opens a new hub first
+- The hub's database, with the password hash and the phones' keys, moved out of the shared folder into the package's own folder; the share gets a daily copy without secrets (hub-backup.db), which the wizard can restore
+- "Home network" means the NAS's own networks, plus any you add on the Status page; requests through a proxy count as from outside
+- Per app user, new actions and rooms are allowed or hidden until you allow them (hidden for new users)
+- Synology Chat: the server's certificate is pinned when you save the webhook
+- The hub's certificate is renewed with the same key before it expires, so paired phones keep working
+- Updated a library (ws) with a security fix
 
 ## 1.1.1 (28 November 2026)
 

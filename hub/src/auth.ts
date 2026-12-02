@@ -1,7 +1,10 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import { OWNER_USERNAME, type Db } from './db.js';
 
 // Local sign-in for the internal interface: one owner account (MVP), scrypt password hashes, server-side sessions.
+// On the NAS the password comes from the package's install or upgrade wizard (0005), which only DSM administrators can
+// run; the web page never sets it there.
 
 export const SESSION_COOKIE = 'hub_session';
 export const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -42,9 +45,10 @@ export class Auth {
     this.db.prepare('UPDATE users SET password_hash = ? WHERE username = ?').run(hashPassword(password), OWNER_USERNAME);
   }
 
-  /** Clears the owner password and all sessions, so the next visit shows first-run setup again. */
-  resetOwnerPassword(): void {
-    this.db.prepare('UPDATE users SET password_hash = NULL WHERE username = ?').run(OWNER_USERNAME);
+  /** Sets a new owner password from the package wizard, signing everyone out. */
+  replaceOwnerPassword(password: string): void {
+    if (password.length < MIN_PASSWORD) throw new AuthError(`Use at least ${MIN_PASSWORD} characters`, 400);
+    this.db.prepare('UPDATE users SET password_hash = ? WHERE username = ?').run(hashPassword(password), OWNER_USERNAME);
     this.db.prepare('DELETE FROM sessions').run();
     this.failures.clear();
   }
@@ -87,6 +91,27 @@ export class Auth {
 
   logout(token: string | undefined): void {
     if (token) this.db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(sha256(token));
+  }
+}
+
+/**
+ * The password the package wizard left in the private folder (0005): hashed into the database, then the file is
+ * deleted, whatever happens. Returns what happened, for the log; the password itself is never logged.
+ */
+export function takeWizardPassword(auth: Auth, file: string): 'set' | 'too short' | null {
+  let password: string;
+  try {
+    password = fs.readFileSync(file, 'utf8').replace(/\r?\n$/, '');
+  } catch {
+    return null;
+  }
+  try {
+    auth.replaceOwnerPassword(password);
+    return 'set';
+  } catch {
+    return 'too short';
+  } finally {
+    fs.rmSync(file, { force: true });
   }
 }
 

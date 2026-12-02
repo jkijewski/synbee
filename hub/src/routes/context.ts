@@ -24,6 +24,7 @@ import type { DeviceControl, GroupControl } from '../ports.js';
 import type { CoordinatorBackup } from '../backup.js';
 import type { Coordinator } from '../coordinator.js';
 import type { discoverCoordinators, Gateway } from '../gateway.js';
+import type { HomeNetwork } from '../network.js';
 
 // What the LAN listener's route files share (0015): the modules, built once in server.ts, and a few views over them.
 
@@ -103,6 +104,12 @@ export interface InternalServerDeps {
   snapshotDir?: string;
   /** Folder with the built web UI; served at / when given. */
   webRoot?: string;
+  /** Whether the web page may set the first admin password (development and the simulator only; 0005). */
+  webSetup?: boolean;
+  /** The hub's key and certificate: the listener then speaks HTTPS, and answers plain HTTP only with a redirect. */
+  https?: { key: string; cert: string };
+  /** What counts as the home network; by default the NAS's own subnets and the owner's extra networks. */
+  home?: HomeNetwork;
   /** Host names besides addresses and local names under which the home network opens SynBee (HUB_ALLOWED_HOSTS). */
   allowedHosts?: string[];
 }
@@ -118,6 +125,7 @@ export interface RouteContext {
   /** The gateways, for the gateway routes. */
   networks: () => NetworkRuntime[];
   auth: Auth;
+  home: HomeNetwork;
   devices: Devices;
   rooms: Rooms;
   photos: RoomPhotos | null;

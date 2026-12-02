@@ -8,8 +8,8 @@ case "${1:-}" in
         load_config || { echo "Missing or invalid settings in $CONFIG." >&2; exit 1; }
         DATA="$(data_dir)"
         mkdir -p -- "$DATA" "$PKGVAR/logs"
-        mkdir -m 700 -p -- "$PKGVAR/secrets"
-        HUB_DATA="$DATA" HUB_LOG_DIR="$PKGVAR/logs" HUB_SECRETS_DIR="$PKGVAR/secrets" \
+        mkdir -m 700 -p -- "$PKGVAR/secrets" "$(db_dir)"
+        HUB_DATA="$DATA" HUB_LOG_DIR="$PKGVAR/logs" HUB_SECRETS_DIR="$PKGVAR/secrets" HUB_DB_DIR="$(db_dir)" \
         HUB_INTERNAL_PORT="$INTERNAL_PORT" HUB_APP_PORT="$APP_PORT" \
         HUB_MQTT_PORT="$MQTT_PORT" HUB_COORDINATOR="$COORDINATOR" HUB_Z2M_DATA="$PKGVAR/zigbee2mqtt" \
             nohup "$PKGDEST/node/bin/node" "$PKGDEST/hub/supervisor/supervisor.mjs" >> "$PKGVAR/logs/start.log" 2>&1 &

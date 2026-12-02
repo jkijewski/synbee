@@ -1,14 +1,19 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { Actions } from '../src/actions.js';
 import { buildAppServer } from '../src/app-server.js';
-import { openDatabase } from '../src/db.js';
+import { LATEST_SCHEMA, openDatabase } from '../src/db.js';
 import { Members, PAIRING_TTL_MS } from '../src/members.js';
 import { homeAddresses } from '../src/network.js';
 import { Rooms } from '../src/rooms.js';
 import { buildInternalServer } from '../src/server.js';
-import { signIn } from './helpers.js';
+import { signIn, testHome } from './helpers.js';
 
 // App members, pairing and the app API (0020, 0021).
+/** The schema version that added the per-member choice for new actions and rooms. */
+const NEW_ITEMS_SCHEMA = LATEST_SCHEMA;
 const STEP = [{ kind: 'device', device: '0x0000000000000001', values: { state: 'ON' } }];
 
 function setup() {
@@ -17,25 +22,48 @@ function setup() {
   const members = new Members(db, () => clock.t);
   const actions = new Actions(db);
   const rooms = new Rooms(db);
-  const appApi = buildAppServer({ members, actions, rooms, version: '0.2.0' });
+  const appApi = buildAppServer({ home: testHome(), members, actions, rooms, version: '0.2.0' });
   return { db, clock, members, actions, rooms, appApi };
 }
 
 describe('members', () => {
-  it('allows everything by default, including later actions and rooms, and stores revocations', () => {
+  it('hides new actions and rooms from a new member until the owner allows them, and stores revocations', () => {
     const { members, actions, rooms } = setup();
-    const kasia = members.create({ name: 'Anna' });
+    const anna = members.create({ name: 'Anna' });
+    expect(anna.newItemsAllowed).toBe(false);
     const garage = rooms.create({ name: 'Garage' });
     const a = actions.create({ name: 'Garage light', steps: STEP });
-    expect(members.actionAllowed(kasia.id, a.id)).toBe(true);
-    expect(members.roomAllowed(kasia.id, garage.id)).toBe(true);
-    members.setPermissions(kasia.id, { revokedRooms: [garage.id], revokedActions: [a.id], devicesWithoutRoom: false });
-    expect(members.roomAllowed(kasia.id, garage.id)).toBe(false);
-    expect(members.roomAllowed(kasia.id, null)).toBe(false);
-    expect(members.actionAllowed(kasia.id, actions.create({ name: 'New', steps: STEP }).id)).toBe(true);
+    expect(members.actionAllowed(anna.id, a.id)).toBe(false);
+    expect(members.roomAllowed(anna.id, garage.id)).toBe(false);
+    members.setPermissions(anna.id, { revokedRooms: [], revokedActions: [], devicesWithoutRoom: false });
+    expect(members.roomAllowed(anna.id, garage.id)).toBe(true);
+    expect(members.roomAllowed(anna.id, null)).toBe(false);
+    // With "allowed", later items are allowed too.
+    members.setPermissions(anna.id, { revokedRooms: [garage.id], newItemsAllowed: true });
+    expect(members.get(anna.id)!.newItemsAllowed).toBe(true);
+    expect(members.roomAllowed(anna.id, garage.id)).toBe(false);
+    expect(members.actionAllowed(anna.id, actions.create({ name: 'New', steps: STEP }).id)).toBe(true);
+    expect(members.roomAllowed(anna.id, rooms.create({ name: 'Attic' }).id)).toBe(true);
     // Deleting the room deletes its revocation.
     rooms.remove(garage.id, null);
-    expect(members.get(kasia.id)!.revokedRooms).toEqual([]);
+    expect(members.get(anna.id)!.revokedRooms).toEqual([]);
+    expect(() => members.setPermissions(anna.id, { newItemsAllowed: 'yes' })).toThrow(/true or false/);
+  });
+
+  it('keeps "allowed" for members who existed before the choice, and each member has their own', () => {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'synbee-members-')), 'hub.db');
+    const old = openDatabase(file, NEW_ITEMS_SCHEMA - 1);
+    old.prepare("INSERT INTO members (name) VALUES ('Kasia')").run();
+    old.close();
+    const db = openDatabase(file);
+    const members = new Members(db);
+    const kasia = members.list()[0]!;
+    expect(kasia.newItemsAllowed).toBe(true);
+    const anna = members.create({ name: 'Anna' });
+    const a = new Actions(db).create({ name: 'Porch', steps: STEP });
+    expect(members.actionAllowed(kasia.id, a.id)).toBe(true);
+    expect(members.actionAllowed(anna.id, a.id)).toBe(false);
+    db.close();
   });
 
   it('refuses duplicate names without regard to case, and unknown ids', () => {
@@ -81,7 +109,7 @@ describe('app API', () => {
     const { members, actions, appApi } = setup();
     actions.create({ name: 'Evening', steps: STEP });
     const m = members.create({ name: 'Jacek' });
-    expect((await appApi.inject({ method: 'GET', url: '/api/app/v1/ping' })).json()).toEqual({ hub: 'synbee', api: 1, version: '0.2.0' });
+    expect((await appApi.inject({ method: 'GET', url: '/api/app/v1/ping' })).json()).toEqual({ hub: 'synbee', api: 1 });
     expect((await appApi.inject({ method: 'GET', url: '/api/app/v1/me' })).statusCode).toBe(401);
     const { code } = members.createPairingCode(m.id);
     const pair = await appApi.inject({ method: 'POST', url: '/api/app/v1/pair', payload: { code, phoneName: 'Pixel 8' } });
@@ -102,6 +130,11 @@ describe('app API', () => {
     const auth = { authorization: `Bearer ${outside.json().token}` };
     expect((await appApi.inject({ method: 'GET', url: '/api/app/v1/me', headers: auth, remoteAddress: '8.8.8.8' })).statusCode).toBe(403);
     expect((await appApi.inject({ method: 'GET', url: '/api/app/v1/me', headers: auth })).statusCode).toBe(200);
+    // Through a proxy (a forwarding header), even on the NAS itself, or from a private address that isn't the NAS's
+    // network: outside.
+    expect((await appApi.inject({ method: 'GET', url: '/api/app/v1/me', headers: { ...auth, 'x-real-ip': '192.168.1.5' } })).statusCode).toBe(403);
+    expect((await appApi.inject({ method: 'GET', url: '/api/app/v1/me', headers: auth, remoteAddress: '10.9.9.9' })).statusCode).toBe(403);
+    expect((await appApi.inject({ method: 'GET', url: '/api/app/v1/me', headers: auth, remoteAddress: '192.168.1.44' })).statusCode).toBe(200);
     expect((await appApi.inject({ method: 'GET', url: '/api/devices' })).statusCode).toBe(404);
     expect((await appApi.inject({ method: 'GET', url: '/api/app/v1/%6De' })).statusCode).toBe(401);
   });
@@ -121,7 +154,7 @@ describe('app actions', () => {
     const members = new Members(db);
     const sent: unknown[] = [];
     const actions = new Actions(db, { command: async (target: string, values: unknown) => void sent.push({ target, values }) } as never);
-    const appApi = buildAppServer({ members, actions, rooms: new Rooms(db), version: 't' });
+    const appApi = buildAppServer({ home: testHome(), members, actions, rooms: new Rooms(db), version: 't' });
     const evening = actions.create({ name: 'Evening', icon: 'nightlight', steps: STEP });
     const draft = actions.create({ name: 'Imported', draft: true, steps: STEP });
     const garage = actions.create({ name: 'Garage', steps: STEP });
@@ -154,7 +187,7 @@ describe('app home', () => {
     const all = actions.create({ name: 'All off', steps: STEP });
     const loose = actions.create({ name: 'Loose', steps: STEP });
     const membership: Record<number, number[]> = { [night.id]: [bedroom.id], [door.id]: [garage.id], [all.id]: [bedroom.id, garage.id] };
-    const appApi = buildAppServer({ members, actions, rooms, actionRooms: () => membership, version: 't' });
+    const appApi = buildAppServer({ home: testHome(), members, actions, rooms, actionRooms: () => membership, version: 't' });
     const m = members.create({ name: 'Anna' });
     members.setPermissions(m.id, { revokedRooms: [garage.id] });
     const { token } = members.pair(members.createPairingCode(m.id).code, 'Pixel');
@@ -187,7 +220,7 @@ describe('members page API', () => {
   it('manages members and makes pairing codes, refusing a phone token', async () => {
     const db = openDatabase(':memory:');
     const members = new Members(db);
-    const app = buildInternalServer({ db, version: 't', members, appListener: { port: 8443, addresses: () => ['192.168.1.20'], fingerprint: () => 'FP=' } });
+    const app = buildInternalServer({ webSetup: true, db, version: 't', members, appListener: { port: 8443, addresses: () => ['192.168.1.20'], fingerprint: () => 'FP=' } });
     const cookie = await signIn(app);
     const call = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: unknown) =>
       app.inject({ method, url, payload: payload as object, headers: { cookie, origin: 'http://localhost', host: 'localhost' } });
@@ -223,7 +256,7 @@ describe('app listener over TLS', () => {
     const tls = await ensureTlsIdentity(dir);
     expect((await ensureTlsIdentity(dir)).fingerprint).toBe(tls.fingerprint);
     const { members, actions, rooms } = setup();
-    const app = buildAppServer({ members, actions, rooms, version: 't', https: { key: tls.key, cert: tls.cert } });
+    const app = buildAppServer({ home: testHome(), members, actions, rooms, version: 't', https: { key: tls.key, cert: tls.cert } });
     await app.listen({ host: '127.0.0.1', port: 0 });
     const port = (app.server.address() as { port: number }).port;
     // What the app does: accept exactly the pinned key, whatever the certificate's name or issuer.
@@ -248,7 +281,7 @@ describe('app away from home', () => {
     const db = openDatabase(':memory:');
     const members = new Members(db);
     let access = { outside: false, address: '', port: null as number | null };
-    const appApi = buildAppServer({ members, actions: new Actions(db), rooms: new Rooms(db), version: 't', access: () => access, homeAddresses: () => ['192.168.1.20:8443'], port: 8443 });
+    const appApi = buildAppServer({ home: testHome(), members, actions: new Actions(db), rooms: new Rooms(db), version: 't', access: () => access, homeAddresses: () => ['192.168.1.20:8443'], port: 8443 });
     const m = members.create({ name: 'Jacek' });
     const { token } = members.pair(members.createPairingCode(m.id).code, 'Pixel');
     const away = (url: string, method: 'GET' | 'POST' = 'GET', payload?: object) =>
@@ -282,7 +315,7 @@ describe('app away from home', () => {
 
   it('blocks an address after many refused tokens', async () => {
     const db = openDatabase(':memory:');
-    const appApi = buildAppServer({ members: new Members(db), actions: new Actions(db), rooms: new Rooms(db), version: 't' });
+    const appApi = buildAppServer({ home: testHome(), members: new Members(db), actions: new Actions(db), rooms: new Rooms(db), version: 't' });
     const codes: number[] = [];
     for (let i = 0; i < 22; i++) codes.push((await appApi.inject({ method: 'GET', url: '/api/app/v1/me', remoteAddress: '192.168.1.77', headers: { authorization: 'Bearer sb1_x' } })).statusCode);
     expect(codes.slice(0, 20).every((c) => c === 401)).toBe(true);

@@ -97,9 +97,9 @@ export const APP_ROUTES: AppRoute[] = [
     path: '/ping',
     operationId: 'ping',
     summary: 'Check that an address is a SynBee hub',
-    description: 'Says which API version the hub speaks, before pairing. Nothing about members or devices. Accepted from anywhere.',
+    description: "Says which API version the hub speaks, before pairing. Nothing about members, devices or SynBee's own version (that is in /me, for paired phones). Accepted from anywhere.",
     auth: false,
-    response: object({ hub: { type: 'string', const: 'synbee' }, api: int('The app API version, 1'), version: str("SynBee's version") }),
+    response: object({ hub: { type: 'string', const: 'synbee' }, api: int('The app API version, 1') }),
   },
   {
     method: 'POST',

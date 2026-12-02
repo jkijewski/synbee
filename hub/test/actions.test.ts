@@ -64,7 +64,7 @@ describe('running actions', () => {
 
   it('manages and runs actions through the internal API', async () => {
     const { db, actions } = await setup();
-    const app = buildInternalServer({ db, version: 'test', zigbee: bridge, actions });
+    const app = buildInternalServer({ webSetup: true, db, version: 'test', zigbee: bridge, actions });
     const headers = { cookie: await signIn(app) };
     const created = await app.inject({ method: 'POST', url: '/api/actions', payload: on, headers });
     expect(created.statusCode).toBe(200);

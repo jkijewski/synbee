@@ -50,7 +50,7 @@ export function registerMemberRoutes(app: FastifyInstance, ctx: RouteContext): v
       return { ok: true };
     }),
   );
-  app.put<{ Params: { id: string }; Body: { revokedActions?: unknown; revokedRooms?: unknown; devicesWithoutRoom?: unknown } }>(
+  app.put<{ Params: { id: string }; Body: { revokedActions?: unknown; revokedRooms?: unknown; devicesWithoutRoom?: unknown; newItemsAllowed?: unknown } }>(
     '/api/members/:id/permissions',
     async (req, reply) => memberReply(reply, () => members.setPermissions(idParam(req.params.id), req.body ?? {})),
   );

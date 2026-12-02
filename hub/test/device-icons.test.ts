@@ -31,7 +31,7 @@ describe('device icons', () => {
   });
 
   it('shows imported and chosen icons, and goes back to the automatic one', async () => {
-    const app = buildInternalServer({ db: openDatabase(':memory:'), version: 'test' });
+    const app = buildInternalServer({ webSetup: true, db: openDatabase(':memory:'), version: 'test' });
     const headers = { cookie: await signIn(app) };
     await app.inject({ method: 'POST', url: '/api/import/tuya', payload: tuyaExport, headers });
     const icons = () => app.inject({ method: 'GET', url: '/api/devices', headers }).then((r) => Object.fromEntries(r.json().map((d: { name: string; icon: string }) => [d.name, d.icon])));

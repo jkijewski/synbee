@@ -5,7 +5,7 @@ import { loadConfig } from '../src/config.js';
 
 describe('internal server', () => {
   it('reports health', async () => {
-    const app = buildInternalServer({ db: openDatabase(':memory:'), version: 'test' });
+    const app = buildInternalServer({ webSetup: true, db: openDatabase(':memory:'), version: 'test' });
     const res = await app.inject({ method: 'GET', url: '/api/health' });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ ok: true, version: 'test', schema: LATEST_SCHEMA, users: 1 });

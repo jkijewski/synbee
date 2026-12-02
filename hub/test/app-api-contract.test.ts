@@ -28,7 +28,7 @@ describe('app API contract', () => {
     const db = openDatabase(':memory:');
     const members = new Members(db);
     const app = buildAppServer({ members, actions: new Actions(db), rooms: new Rooms(db), version: '0.2.0' });
-    expect((await app.inject({ method: 'GET', url: `${APP_API_PREFIX}/ping` })).json()).toEqual({ hub: 'synbee', api: 1, version: '0.2.0' });
+    expect((await app.inject({ method: 'GET', url: `${APP_API_PREFIX}/ping` })).json()).toEqual({ hub: 'synbee', api: 1 });
     expect((await app.inject({ method: 'POST', url: `${APP_API_PREFIX}/pair`, payload: {} })).json()).toEqual({ error: expect.stringMatching(/Invalid request/) });
     const { code } = members.createPairingCode(members.create({ name: 'Jacek' }).id);
     const pair = (await app.inject({ method: 'POST', url: `${APP_API_PREFIX}/pair`, payload: { code, phoneName: 'Pixel' } })).json();

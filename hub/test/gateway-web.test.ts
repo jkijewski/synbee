@@ -80,7 +80,7 @@ describe('harden gateway security', () => {
     const db = openDatabase(':memory:');
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hard-'));
     const coordinator = new Coordinator(dir, '192.168.1.30:6638', () => false);
-    const app = buildInternalServer({ db, version: 't', coordinator });
+    const app = buildInternalServer({ webSetup: true, db, version: 't', coordinator });
     const cookie = await signIn(app);
     const call = (method: 'GET' | 'PUT' | 'POST', url: string, payload?: unknown) =>
       app.inject({ method, url, payload: payload as object, headers: { cookie, origin: 'http://localhost', host: 'localhost' } });

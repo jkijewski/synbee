@@ -55,7 +55,7 @@ async function setup() {
   bridge = new ZigbeeBridge(db, sim.url);
   await bridge.start();
   await until(() => bridge!.knownDevices().length === 5 && bridge!.bridgeInfo() !== null);
-  const app = buildInternalServer({ db, version: 'test', zigbee: bridge, z2mVersion: '2.14.3' });
+  const app = buildInternalServer({ webSetup: true, db, version: 'test', zigbee: bridge, z2mVersion: '2.14.3' });
   const cookie = await signIn(app);
   const call = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: unknown) =>
     app.inject({ method, url, headers: { cookie }, ...(payload !== undefined ? { payload: payload as object } : {}) });

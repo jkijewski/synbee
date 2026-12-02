@@ -36,6 +36,9 @@ load_config() {
     valid_share "$DATA_SHARE" && valid_port "$INTERNAL_PORT" && valid_port "$APP_PORT" && valid_coordinator "$COORDINATOR"
 }
 
+# The database lives in the private folder (0006), never in the share.
+db_dir() { printf '%s/hub' "$PKGVAR"; }
+
 data_dir() { printf '/var/packages/%s/shares/%s/%s' "$PKG" "$DATA_SHARE" "$PKG"; }
 
 apply_ports() {
@@ -51,14 +54,33 @@ supervisor_running() {
     tr '\0' ' ' < "/proc/$pid/cmdline" | grep -q "$PKGDEST/hub/supervisor/supervisor.mjs"
 }
 
-# The wizards' reset option: leaves a marker in the private secrets folder, which the hub reads at its next start.
-request_password_reset() {
-    # Written as a case so the package validator's secret check doesn't mistake the default for a value.
-    case "${wizard_reset_password:-}" in
+# The admin password from the wizard (0005): checked here, before anything is installed, so a typo stops the wizard
+# instead of leaving a hub without a password. Empty is allowed only where the wizard allows it (the upgrade).
+check_admin_password() {
+    pw="${wizard_admin_password:-}"
+    again="${wizard_admin_password_repeat:-}"
+    if [ -z "$pw" ] && [ -z "$again" ]; then
+        [ "$1" = "optional" ] && return 0
+        log_err "Enter the admin password."
+        return 1
+    fi
+    [ "$pw" = "$again" ] || { log_err "The two admin passwords don't match."; return 1; }
+    [ "${#pw}" -ge 10 ] || { log_err "Use at least 10 characters for the admin password."; return 1; }
+    return 0
+}
+
+# Hands the wizard's password and restore choice to the hub, through files in the private secrets folder that only the
+# package user can read. The hub hashes the password at its next start and deletes the file. Never echoed or logged.
+pass_wizard_choices() {
+    mkdir -m 700 -p -- "$PKGVAR/secrets"
+    if [ -n "${wizard_admin_password:-}" ]; then
+        (umask 077 && printf '%s' "$wizard_admin_password" > "$PKGVAR/secrets/admin-password")
+        echo "The hub's admin password will be set at the next start."
+    fi
+    case "${wizard_restore_database:-}" in
         true)
-            mkdir -m 700 -p -- "$PKGVAR/secrets"
-            : > "$PKGVAR/secrets/reset-admin-password"
-            echo "The hub's admin password will be reset at the next start."
+            : > "$PKGVAR/secrets/restore-database"
+            echo "The hub's database will be restored from hub-backup.db at the next start."
             ;;
     esac
 }

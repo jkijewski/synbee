@@ -9,7 +9,7 @@ import { listing } from './fixtures-tuya.js';
 
 describe('device names and rooms', () => {
   it('renames a device and assigns, changes and clears its room', async () => {
-    const app = buildInternalServer({ db: openDatabase(':memory:'), version: 'test' });
+    const app = buildInternalServer({ webSetup: true, db: openDatabase(':memory:'), version: 'test' });
     const headers = { cookie: await signIn(app) };
     await app.inject({ method: 'POST', url: '/api/import/tuya', payload: listing, headers });
     const url = '/api/devices/0xa4c1380000000001';
@@ -31,7 +31,7 @@ describe('web UI serving', () => {
     fs.mkdirSync(path.join(root, 'assets'));
     fs.writeFileSync(path.join(root, 'index.html'), '<!doctype html><title>hub</title>');
     fs.writeFileSync(path.join(root, 'assets', 'app.js'), 'console.log(1)');
-    const app = buildInternalServer({ db: openDatabase(':memory:'), version: 'test', webRoot: root });
+    const app = buildInternalServer({ webSetup: true, db: openDatabase(':memory:'), version: 'test', webRoot: root });
     const index = await app.inject({ method: 'GET', url: '/' });
     expect(index.body).toContain('<title>hub</title>');
     expect(index.headers['content-security-policy']).toContain("default-src 'self'");

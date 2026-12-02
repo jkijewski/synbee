@@ -311,6 +311,8 @@ export interface Member {
   revokedRooms: number[];
   devicesWithoutRoom: boolean;
   mayPauseAlerts?: boolean;
+  /** Actions and rooms created from now on: allowed, or hidden until the owner allows them. */
+  newItemsAllowed: boolean;
   phones: MemberPhone[];
   pairingUntil: number | null;
 }

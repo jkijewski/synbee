@@ -18,7 +18,7 @@ describe('device routes through the ports', () => {
     const fake = new FakeDevices();
     const desk = '0xa4c1380000000001';
     new Devices(db).addPaired(desk, 'biurko');
-    const app = buildInternalServer({ db, version: 't', zigbee: fake as unknown as ZigbeeBridge });
+    const app = buildInternalServer({ webSetup: true, db, version: 't', zigbee: fake as unknown as ZigbeeBridge });
     closers.push(() => app.close());
     const cookie = await signIn(app);
     const post = (url: string) => app.inject({ method: 'POST', url, headers: { cookie } });

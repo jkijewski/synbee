@@ -59,7 +59,7 @@ describe('Tuya listing import', () => {
   });
 
   it('imports through the internal API without echoing keys', async () => {
-    const app = buildInternalServer({ db: openDatabase(':memory:'), version: 'test' });
+    const app = buildInternalServer({ webSetup: true, db: openDatabase(':memory:'), version: 'test' });
     const headers = { cookie: await signIn(app) };
     const res = await app.inject({ method: 'POST', url: '/api/import/tuya', payload: listing, headers });
     expect(res.statusCode).toBe(200);

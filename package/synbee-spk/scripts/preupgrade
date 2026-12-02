@@ -1,9 +1,16 @@
 #!/bin/sh
-# Before an upgrade (the package is stopped): a copy of every gateway's Zigbee2MQTT data (network key, device database,
-# coordinator backup), so a failed upgrade or a downgrade has a way back. The last 3 per gateway are kept, in the
-# private folder. The hub copies its own database before migrating it (db.ts).
+# Before an upgrade (the package is stopped): checks the wizard's admin password, then copies every gateway's
+# Zigbee2MQTT data (network key, device database, coordinator backup), so a failed upgrade or a downgrade has a way
+# back. The last 3 per gateway are kept, in the private folder. The hub copies its own database before migrating it
+# (db.ts).
 set -eu
 . "$(dirname "$0")/common.sh"
+check_admin_password optional || exit 1
+# A restored database has no admin password, so restoring needs a new one.
+if [ "${wizard_restore_database:-}" = "true" ] && [ -z "${wizard_admin_password:-}" ]; then
+    log_err "Enter a new admin password to restore the database."
+    exit 1
+fi
 SNAP="$PKGVAR/snapshots"
 mkdir -p "$SNAP"
 chmod 700 "$SNAP"

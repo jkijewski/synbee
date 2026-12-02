@@ -63,7 +63,8 @@ describe('architecture (0015)', () => {
     expect(tables.filter((t) => !OWNERS[t])).toEqual([]);
     const wrongWrites: string[] = [];
     for (const { file, text } of SOURCES) {
-      if (file === 'db.ts') continue; // migrations
+      // Migrations, and the copies without secrets (they change a copy of the database, never the hub's own).
+      if (file === 'db.ts' || file === 'db-files.ts') continue;
       for (const m of text.matchAll(/\b(?:INSERT(?: OR \w+)? INTO|UPDATE|DELETE FROM)\s+(\w+)/g)) {
         const table = m[1]!;
         if (OWNERS[table] && !OWNERS[table].includes(file)) wrongWrites.push(`${file} writes ${table}`);

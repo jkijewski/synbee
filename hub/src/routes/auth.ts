@@ -3,18 +3,24 @@ import { AuthError, readCookie, SESSION_COOKIE, SESSION_TTL_MS } from '../auth.j
 import { countUsers, schemaVersion } from '../db.js';
 import type { RouteContext } from './context.js';
 
-// Sign-in with the owner's password, and the health check the package uses.
+// Sign-in with the owner's password, and the health check the package uses. The cookie is Secure: the web interface
+// speaks HTTPS only (0005).
 export function registerAuthRoutes(app: FastifyInstance, ctx: RouteContext): void {
   const { db, version, auth } = ctx;
+  const webSetup = ctx.deps.webSetup === true;
   const sessionCookie = (token: string) =>
-    `${SESSION_COOKIE}=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}`;
+    `${SESSION_COOKIE}=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}`;
 
   app.get('/api/auth/state', async (req) => ({
     setupRequired: auth.setupRequired(),
+    webSetup,
     signedIn: auth.userForSession(readCookie(req.headers.cookie, SESSION_COOKIE)) !== null,
   }));
 
+  // First-run setup from the web page exists for development and the simulator only. On the NAS the password comes from
+  // the package wizard, so nobody on the network can claim a fresh hub first.
   app.post<{ Body: { password?: unknown } }>('/api/auth/setup', async (req, reply) => {
+    if (!webSetup) return reply.code(403).send({ error: "Set the admin password in the SynBee package's wizard in Package Center" });
     const password = req.body?.password;
     if (typeof password !== 'string') return reply.code(400).send({ error: 'password is required' });
     try {
@@ -31,7 +37,7 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: RouteContext): voi
   app.post<{ Body: { password?: unknown } }>('/api/auth/login', async (req, reply) => {
     const password = req.body?.password;
     if (typeof password !== 'string') return reply.code(400).send({ error: 'password is required' });
-    if (auth.setupRequired()) return reply.code(409).send({ error: 'Set a password first' });
+    if (auth.setupRequired()) return reply.code(409).send({ error: webSetup ? 'Set a password first' : "No admin password is set yet; set it in the SynBee package's wizard in Package Center" });
     try {
       reply.header('Set-Cookie', sessionCookie(auth.login(password, req.socket.remoteAddress ?? '')));
       return { ok: true };
@@ -43,7 +49,7 @@ export function registerAuthRoutes(app: FastifyInstance, ctx: RouteContext): voi
 
   app.post('/api/auth/logout', async (req, reply) => {
     auth.logout(readCookie(req.headers.cookie, SESSION_COOKIE));
-    reply.header('Set-Cookie', `${SESSION_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0`);
+    reply.header('Set-Cookie', `${SESSION_COOKIE}=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0`);
     return { ok: true };
   });
 

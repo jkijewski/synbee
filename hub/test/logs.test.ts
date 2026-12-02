@@ -17,7 +17,7 @@ describe('package logs', () => {
     expect(tailLog(dir, 'zigbee2mqtt', 2)).toEqual(['[line hidden: it may contain a key or password]', 'error: connect ECONNREFUSED 127.0.0.1:6638']);
     expect(tailLog(dir, '../secrets/tls-key')).toBeNull();
     expect(tailLog(dir, 'hub')).toEqual([]);
-    const app = buildInternalServer({ db: openDatabase(':memory:'), version: 'test', logDir: dir });
+    const app = buildInternalServer({ webSetup: true, db: openDatabase(':memory:'), version: 'test', logDir: dir });
     expect((await app.inject({ method: 'GET', url: '/api/logs/zigbee2mqtt' })).statusCode).toBe(401);
     const headers = { cookie: await signIn(app) };
     const lines = (await app.inject({ method: 'GET', url: '/api/logs/zigbee2mqtt', headers })).json().lines;

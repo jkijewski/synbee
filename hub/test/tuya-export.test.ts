@@ -117,7 +117,7 @@ describe('Tuya configuration export import', () => {
 
   it('is accepted by the import endpoint, with the report kept for later', async () => {
     const db = openDatabase(':memory:');
-    const app = buildInternalServer({ db, version: 'test' });
+    const app = buildInternalServer({ webSetup: true, db, version: 'test' });
     expect((await app.inject({ method: 'POST', url: '/api/import/tuya', payload: tuyaExport })).statusCode).toBe(401);
     const headers = { cookie: await signIn(app) };
     const res = await app.inject({ method: 'POST', url: '/api/import/tuya', headers, payload: tuyaExport });

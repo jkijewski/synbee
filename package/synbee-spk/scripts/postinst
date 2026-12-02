@@ -1,5 +1,6 @@
 #!/bin/sh
-# Saves the wizard settings on a fresh install and applies the ports to the DSM menu entry and firewall definition.
+# Saves the wizard settings on a fresh install, hands the admin password to the hub, and applies the ports to the DSM
+# menu entry and firewall definition.
 set -eu
 . "$(dirname "$0")/common.sh"
 if [ "${SYNOPKG_PKG_STATUS:-}" != "UPGRADE" ] && [ -n "${wizard_data_share:-}" ]; then
@@ -9,5 +10,5 @@ if [ "${SYNOPKG_PKG_STATUS:-}" != "UPGRADE" ] && [ -n "${wizard_data_share:-}" ]
 fi
 load_config || { log_err "Missing or invalid settings in $CONFIG."; exit 1; }
 apply_ports
-request_password_reset
+pass_wizard_choices
 exit 0

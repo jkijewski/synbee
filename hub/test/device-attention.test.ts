@@ -94,7 +94,7 @@ describe('device API, phase 2', () => {
     await until(() => bridge!.knownDevices().length === sampleDevices.length - 1 + sampleSensors.length);
     for (const [name, values] of Object.entries(sampleSensorStates)) await sim.report(name, values);
     await until(() => bridge!.deviceState('0x00158d0000000102')?.water_leak === true);
-    const app = buildInternalServer({ db, version: 'test', zigbee: bridge });
+    const app = buildInternalServer({ webSetup: true, db, version: 'test', zigbee: bridge });
     const headers = { cookie: await signIn(app) };
     const LOCK = '0x00158d0000000104';
     const refused = await app.inject({ method: 'POST', url: `/api/devices/${LOCK}/command`, headers, payload: { state: 'UNLOCK' } });

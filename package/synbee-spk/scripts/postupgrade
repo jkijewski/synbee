@@ -1,8 +1,8 @@
 #!/bin/sh
-# Settings and data carry over; only files in the new target need the ports again.
+# Settings and data carry over; only files in the new target need the ports again, and the hub any new admin password.
 set -eu
 . "$(dirname "$0")/common.sh"
 load_config || { log_err "Missing or invalid settings in $CONFIG."; exit 1; }
 apply_ports
-request_password_reset
+pass_wizard_choices
 exit 0

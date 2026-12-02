@@ -5,7 +5,7 @@
       "title": "SynBee",
       "desc": "Zigbee devices, actions and automations",
       "icon": "images/icon_{0}.png",
-      "protocol": "http",
+      "protocol": "https",
       "port": "8090",
       "url": "/",
       "allUsers": false,

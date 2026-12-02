@@ -1,9 +1,12 @@
 import fs from 'node:fs';
+import type https from 'node:https';
+import os from 'node:os';
 import path from 'node:path';
 import { loadConfig } from './config.js';
 import { openDatabase } from './db.js';
 import { buildInternalServer } from './server.js';
-import { Auth } from './auth.js';
+import { Auth, takeWizardPassword } from './auth.js';
+import { moveDatabase, restoreFromShareCopy, SHARE_COPY, writeShareCopy } from './db-files.js';
 import { ZigbeeBridge } from './zigbee.js';
 import { DeviceSources } from './device-sources.js';
 import { Networks, networkSuffix, networkTopic } from './networks.js';
@@ -15,7 +18,7 @@ import { RuleEngine } from './rule-engine.js';
 import { CoordinatorBackup } from './backup.js';
 import { Coordinator } from './coordinator.js';
 import { Gateway } from './gateway.js';
-import { APP_ACCESS_KEY, defaultAppAccess, Settings } from './settings.js';
+import { APP_ACCESS_KEY, defaultAppAccess, HOME_NETWORKS_KEY, Settings } from './settings.js';
 import { Devices } from './devices.js';
 import { Energy } from './energy.js';
 import { History } from './history.js';
@@ -32,11 +35,11 @@ import { GatewayWebCheck } from './gateway-web.js';
 import { GatewayLogins } from './gateway-hardening.js';
 import { buildAppServer } from './app-server.js';
 import { Members } from './members.js';
-import { homeAddresses } from './network.js';
+import { HomeNetwork, homeAddresses } from './network.js';
 import { Rooms } from './rooms.js';
 import { DeviceViews } from './device-views.js';
 import { DependencyIndex, loadIndexInput } from './related.js';
-import { ensureTlsIdentity } from './tls.js';
+import { ensureTlsIdentity, renewalDue, renewCertificate, type TlsNames } from './tls.js';
 
 // The release version, from hub/package.json next to dist/ (the package ships it too).
 const VERSION = (JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string }).version;
@@ -45,14 +48,29 @@ async function main(): Promise<void> {
   const config = loadConfig();
   fs.mkdirSync(config.dataDir, { recursive: true, mode: 0o700 });
   fs.mkdirSync(config.secretsDir, { recursive: true, mode: 0o700 });
-  const db = openDatabase(path.join(config.dataDir, 'hub.db'));
-  // Forgotten password: the package's install or upgrade wizard, which only DSM administrators can run, leaves this
-  // marker in the private secrets folder. A file in the shared data folder is ignored: share users must not reset it.
-  const resetFile = path.join(config.secretsDir, 'reset-admin-password');
-  if (fs.existsSync(resetFile)) {
-    new Auth(db).resetOwnerPassword();
-    fs.rmSync(resetFile, { force: true });
-    console.log('hub: admin password reset from the package wizard; set a new one in the web interface');
+  // The database in the private folder (0006); builds before 1.2.0 kept it in the share.
+  const dbFile = path.join(config.dbDir, 'hub.db');
+  console.log(`hub: ${moveDatabase(path.join(config.dataDir, 'hub.db'), dbFile)}`);
+  // The package wizard's "restore from the copy in the data folder" leaves a marker in the private folder.
+  const shareCopy = path.join(config.dataDir, SHARE_COPY);
+  const restored = restoreFromShareCopy(path.join(config.secretsDir, 'restore-database'), shareCopy, dbFile);
+  if (restored) console.log(`hub: ${restored}`);
+  const db = openDatabase(dbFile);
+  // The admin password from the package's install or upgrade wizard, which only DSM administrators can run (0005).
+  const fromWizard = takeWizardPassword(new Auth(db), path.join(config.secretsDir, 'admin-password'));
+  if (fromWizard === 'set') console.log('hub: admin password set from the package wizard');
+  if (fromWizard === 'too short') console.warn('hub: the admin password from the package wizard is too short and was not used');
+  // The share's copy without secrets, for DSM's backups: at start and once a day.
+  const copyToShare = () => {
+    try {
+      writeShareCopy(db, shareCopy);
+    } catch (err) {
+      console.warn(`hub: could not write ${SHARE_COPY}: ${(err as Error).message}`);
+    }
+  };
+  if (config.dbDir !== config.dataDir) {
+    copyToShare();
+    setInterval(copyToShare, 24 * 3600 * 1000).unref();
   }
   const settings = new Settings(db);
   const z2mData = process.env.HUB_Z2M_DATA || null;
@@ -123,9 +141,17 @@ async function main(): Promise<void> {
   actions.setConditionCheck((cond) => engine.checkConditions(cond));
   engine.start();
   const members = new Members(db);
-  const tls = await ensureTlsIdentity(config.secretsDir);
+  // The names the web interface is opened by, for the certificate: the NAS's host name and its home addresses.
+  const tlsNames = (): TlsNames => ({ dns: ['localhost', os.hostname(), `${os.hostname()}.local`], ip: ['127.0.0.1', ...homeAddresses()] });
+  let tls = await ensureTlsIdentity(config.secretsDir, tlsNames());
   const appPort = Number(process.env.HUB_APP_PORT ?? 8443);
+  const appSettings = new Settings(db);
+  const home = new HomeNetwork(() => appSettings.get<string[]>(HOME_NETWORKS_KEY, []));
   const app = buildInternalServer({
+    https: { key: tls.key, cert: tls.cert },
+    home,
+    // First-run setup from the web page in development and the simulator only; on the NAS the wizard sets the password.
+    webSetup: process.env.SIM === '1' || process.env.HUB_WEB_SETUP === '1',
     db,
     version: VERSION,
     zigbee,
@@ -154,7 +180,7 @@ async function main(): Promise<void> {
     sensorGroups,
     checks,
     deviceTiles,
-    dbFile: path.join(config.dataDir, 'hub.db'),
+    dbFile,
     snapshotDir: z2mData ? path.join(path.dirname(z2mData), 'snapshots') : undefined,
     appListener: { port: appPort, addresses: () => homeAddresses(), fingerprint: () => tls.fingerprint },
     allowedHosts: (process.env.HUB_ALLOWED_HOSTS ?? '').split(',').map((h) => h.trim()).filter(Boolean),
@@ -164,8 +190,8 @@ async function main(): Promise<void> {
   const actionRooms = () =>
     new DependencyIndex(loadIndexInput(db, { actions: actions.list(), rules: rules.list(), groups: groups.list(), sensorGroups: sensorGroups.list(), checks: checks.list() })).roomMembership(rooms.list()).actions;
   const views = new DeviceViews(db, sources, groups, rooms);
-  const appSettings = new Settings(db);
   const appApi = buildAppServer({
+    home,
     members,
     actions,
     rooms,
@@ -189,6 +215,19 @@ async function main(): Promise<void> {
       }),
   });
 
+  // A new certificate for the same key when the current one has under a year left (0021), checked once a day.
+  setInterval(() => {
+    if (!renewalDue(tls)) return;
+    void renewCertificate(config.secretsDir, tlsNames()).then(
+      (renewed) => {
+        tls = renewed;
+        for (const server of [app.server, appApi.server]) (server as unknown as https.Server).setSecureContext({ key: tls.key, cert: tls.cert, minVersion: 'TLSv1.2' });
+        console.log(`hub: TLS certificate renewed until ${tls.notAfter.toISOString()}, same key`);
+      },
+      (err: Error) => console.warn(`hub: could not renew the TLS certificate: ${err.message}`),
+    );
+  }, 24 * 3600 * 1000).unref();
+
   const shutdown = async (signal: string) => {
     console.log(`hub: ${signal} received, stopping`);
     engine.stop();
@@ -203,7 +242,7 @@ async function main(): Promise<void> {
   process.on('SIGINT', () => void shutdown('SIGINT'));
 
   await app.listen({ host: '0.0.0.0', port: config.internalPort });
-  console.log(`hub: internal listener on ${config.internalPort}`);
+  console.log(`hub: web interface (HTTPS) on ${config.internalPort}`);
   await appApi.listen({ host: '0.0.0.0', port: appPort });
   console.log(`hub: app listener (TLS) on ${appPort}, key fingerprint ${tls.fingerprint}`);
 }

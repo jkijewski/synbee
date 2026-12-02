@@ -31,7 +31,7 @@ async function setup() {
   bridge = new ZigbeeBridge(db, sim.url);
   await bridge.start();
   await until(() => bridge!.knownDevices().length === 3);
-  const app = buildInternalServer({ db, version: 'test', zigbee: bridge });
+  const app = buildInternalServer({ webSetup: true, db, version: 'test', zigbee: bridge });
   const cookie = await signIn(app);
   const original = app.inject.bind(app);
   const inject = (opts: { method: 'GET' | 'POST'; url: string; payload?: object }) => original({ ...opts, headers: { cookie } });

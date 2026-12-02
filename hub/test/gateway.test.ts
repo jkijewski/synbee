@@ -36,7 +36,7 @@ async function setup() {
   const coordinator = new Coordinator(secrets, '192.168.1.50:6638', () => (restarts.push(1), true));
   const gateway = new Gateway(secrets, bridge);
   const discover = async () => [{ name: 'SLZB-06MU', host: '192.168.1.50', address: '192.168.1.50:6638', service: '_slzb-06._tcp.local' }];
-  const app = buildInternalServer({ db, version: 'test', zigbee: bridge, coordinator, gateway, z2mVersion: '2.14.3', discover });
+  const app = buildInternalServer({ webSetup: true, db, version: 'test', zigbee: bridge, coordinator, gateway, z2mVersion: '2.14.3', discover });
   const headers = { cookie: await signIn(app) };
   const call = (method: 'GET' | 'POST' | 'PUT', url: string, payload?: object) => app.inject({ method, url, headers, ...(payload ? { payload } : {}) });
   return { secrets, restarts, app, call };

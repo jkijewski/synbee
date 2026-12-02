@@ -36,6 +36,9 @@ export interface AppAccess {
 }
 export const defaultAppAccess: AppAccess = { outside: false, address: '', port: null };
 
+/** Extra home networks (0005), as address/prefix: networks besides the NAS's own subnets that count as home. */
+export const HOME_NETWORKS_KEY = 'home-networks';
+
 const HOST = /^(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/;
 
 export function validateAppAccess(input: unknown): AppAccess {

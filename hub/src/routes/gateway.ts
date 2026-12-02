@@ -6,6 +6,8 @@ import { discoverCoordinators, GatewayError } from '../gateway.js';
 import { tailLog } from '../logs.js';
 import { MAX_PAIRING_MINUTES, MAX_PAIRING_SECONDS } from '../zigbee.js';
 import fs from 'node:fs';
+import path from 'node:path';
+import { snapshotWithoutSecrets } from '../db-files.js';
 import { LATEST_SCHEMA, migrationLog, schemaVersion, snapshots } from '../db.js';
 import { NetworkError } from '../networks.js';
 import { GatewayHardening } from '../gateway-hardening.js';
@@ -320,6 +322,17 @@ export function registerGatewayRoutes(app: FastifyInstance, ctx: RouteContext): 
   app.get<{ Params: { name: string } }>('/api/logs/:name', async (req, reply) => {
     const lines = tailLog(deps.logDir, req.params.name);
     return lines ? { lines } : reply.code(404).send({ error: 'Unknown log' });
+  });
+
+  // A database copy taken before an upgrade, without secrets, for going back to an older version (0006): the copies
+  // themselves are in the private folder.
+  app.get<{ Params: { name: string } }>('/api/database-copies/:name', async (req, reply) => {
+    const dbFile = deps.dbFile;
+    if (!dbFile || !snapshots(dbFile).some((s) => s.name === req.params.name)) return reply.code(404).send({ error: 'Unknown copy' });
+    const data = snapshotWithoutSecrets(path.join(path.dirname(dbFile), req.params.name), path.dirname(dbFile));
+    reply.header('Content-Type', 'application/octet-stream');
+    reply.header('Content-Disposition', `attachment; filename="${req.params.name}"`);
+    return reply.send(data);
   });
 
   // Hub and Zigbee2MQTT status for the status page. Never includes the network key or Zigbee2MQTT's configuration.

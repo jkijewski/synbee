@@ -1,7 +1,10 @@
 import net from 'node:net';
-import Fastify, { type FastifyInstance } from 'fastify';
+import type tls from 'node:tls';
+import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import { redirectPlainHttp } from './web-tls.js';
 import { Auth, readCookie, SESSION_COOKIE } from './auth.js';
-import { isLocalAddress } from './network.js';
+import { HomeNetwork } from './network.js';
+import { HOME_NETWORKS_KEY, Settings } from './settings.js';
 import { Actions } from './actions.js';
 import { autoIcon, UNKNOWN_ICON } from './device-icons.js';
 import { Devices } from './devices.js';
@@ -31,6 +34,7 @@ import { History } from './history.js';
 import { Notifications } from './notifications.js';
 import { Members } from './members.js';
 import { registerMemberRoutes } from './routes/members.js';
+import { registerHomeNetworkRoutes } from './routes/home-network.js';
 
 export type { InternalServerDeps } from './routes/context.js';
 
@@ -53,11 +57,17 @@ export function buildInternalServer(deps: InternalServerDeps): FastifyInstance {
   const engine = deps.engine ?? new RuleEngine(db, rules, { zigbee: control, actions, groups, history, notifications, sensorGroups, checks, minuteTimer: false });
   const devices = new Devices(db);
   const auth = new Auth(db);
-  const app = Fastify({ logger: false, bodyLimit: 1024 * 1024 });
+  const home = deps.home ?? new HomeNetwork(() => new Settings(db).get<string[]>(HOME_NETWORKS_KEY, []));
+  const options: FastifyServerOptions = { logger: false, bodyLimit: 1024 * 1024 };
+  // HTTPS with the hub's own key (0005); tests and development run it without TLS.
+  const app = (deps.https ? Fastify({ ...options, https: { ...deps.https, minVersion: 'TLSv1.2' } } as FastifyServerOptions) : Fastify(options)) as unknown as FastifyInstance;
+  if (deps.https) {
+    redirectPlainHttp(app.server as unknown as tls.Server, (host, path) => (isHomeHost(host, deps.allowedHosts) ? `https://${host}${path}` : null));
+  }
 
-  // The internal listener only serves the home network, whatever the router forwards.
+  // The internal listener only serves the home network, whatever the router forwards, and nothing through a proxy.
   app.addHook('onRequest', async (req, reply) => {
-    if (!isLocalAddress(req.socket.remoteAddress)) {
+    if (!home.request(req)) {
       reply.code(403).send({ error: 'This interface is only available on the home network' });
       return reply;
     }
@@ -105,6 +115,7 @@ export function buildInternalServer(deps: InternalServerDeps): FastifyInstance {
     deps,
     networks: deps.networks ?? (() => [{ id: 1, name: 'Gateway 1', zigbee, coordinator: deps.coordinator, gateway: deps.gateway, backup: deps.backup }]),
     auth,
+    home,
     devices,
     rooms: new Rooms(db),
     photos: deps.photoDir ? new RoomPhotos(db, deps.photoDir) : null,
@@ -138,6 +149,7 @@ export function buildInternalServer(deps: InternalServerDeps): FastifyInstance {
   registerHistoryRoutes(app, ctx);
   registerNotificationRoutes(app, ctx);
   registerMemberRoutes(app, ctx);
+  registerHomeNetworkRoutes(app, ctx);
   registerConditionRoutes(app, ctx);
   if (webRoot) serveWeb(app, webRoot);
   return app;

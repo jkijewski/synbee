@@ -21,7 +21,7 @@ afterEach(async () => {
 // and three draft rules where remote buttons run those actions.
 async function hub() {
   const db = openDatabase(':memory:');
-  const app = buildInternalServer({ db, version: 'test' });
+  const app = buildInternalServer({ webSetup: true, db, version: 'test' });
   const cookie = await signIn(app);
   const get = async (url: string) => (await app.inject({ method: 'GET', url, headers: { cookie } })).json();
   await app.inject({ method: 'POST', url: '/api/import/tuya', payload: tuyaExport, headers: { cookie } });
@@ -110,7 +110,7 @@ describe('related items', () => {
     await bridge.start();
     const end = Date.now() + 3000;
     while (bridge.knownDevices().length < 3 && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
-    const app = buildInternalServer({ db, version: 'test', zigbee: bridge });
+    const app = buildInternalServer({ webSetup: true, db, version: 'test', zigbee: bridge });
     const headers = { cookie: await signIn(app) };
     expect((await app.inject({ method: 'DELETE', url: `/api/devices/${DESK}`, headers })).json()).toEqual({ ok: true });
     expect(sim.requests.get('device/remove')).toBe(1);

@@ -73,7 +73,7 @@ describe('pairing and joining', () => {
 
   it('opens and closes pairing through the internal API, rejecting bad times', async () => {
     const db = await setup();
-    const app = buildInternalServer({ db, version: 'test', zigbee: bridge });
+    const app = buildInternalServer({ webSetup: true, db, version: 'test', zigbee: bridge });
     const headers = { cookie: await signIn(app) };
     expect((await app.inject({ method: 'POST', url: '/api/pairing', payload: { seconds: 999 }, headers })).statusCode).toBe(400);
     const open = await app.inject({ method: 'POST', url: '/api/pairing', payload: { seconds: 30 }, headers });
@@ -109,7 +109,7 @@ describe('pairing and joining', () => {
 
   it('accepts minutes through the internal API and refuses more than 30', async () => {
     const db = await setup();
-    const app = buildInternalServer({ db, version: 'test', zigbee: bridge });
+    const app = buildInternalServer({ webSetup: true, db, version: 'test', zigbee: bridge });
     const headers = { cookie: await signIn(app) };
     expect((await app.inject({ method: 'POST', url: '/api/pairing', payload: { minutes: 31 }, headers })).statusCode).toBe(400);
     const open = await app.inject({ method: 'POST', url: '/api/pairing', payload: { minutes: 10 }, headers });

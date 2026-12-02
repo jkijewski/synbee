@@ -23,7 +23,7 @@ const REMOTE = '0xa4c1380000000002';
 
 async function hub() {
   const db = openDatabase(':memory:');
-  const app = buildInternalServer({ db, version: 'test' });
+  const app = buildInternalServer({ webSetup: true, db, version: 'test' });
   const cookie = await signIn(app);
   const call = (method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', url: string, payload?: unknown) =>
     app.inject({ method, url, headers: { cookie }, ...(payload !== undefined ? { payload: payload as object } : {}) });
@@ -106,7 +106,7 @@ describe('rooms', () => {
     await bridge.start();
     const end = Date.now() + 3000;
     while (bridge.knownDevices().length < 5 && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
-    const app = buildInternalServer({ db, version: 'test', zigbee: bridge });
+    const app = buildInternalServer({ webSetup: true, db, version: 'test', zigbee: bridge });
     const headers = { cookie: await signIn(app) };
     const room = (await app.inject({ method: 'POST', url: '/api/rooms', headers, payload: { name: 'salon' } })).json();
     for (const ieee of ['0x60a423fffe000003', '0x60a423fffe000002', DESK]) {
@@ -162,7 +162,7 @@ describe('rooms', () => {
   it('stores a room photo as a thumbnail and a phone-sized picture, for signed-in users only', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'synbee-photos-'));
     const db = openDatabase(':memory:');
-    const app = buildInternalServer({ db, version: 'test', photoDir: dir });
+    const app = buildInternalServer({ webSetup: true, db, version: 'test', photoDir: dir });
     const headers = { cookie: await signIn(app) };
     const room = (await app.inject({ method: 'POST', url: '/api/rooms', headers, payload: { name: 'salon' } })).json();
     const webp = Buffer.concat([Buffer.from('RIFF'), Buffer.alloc(4), Buffer.from('WEBPVP8 '), Buffer.alloc(20)]);

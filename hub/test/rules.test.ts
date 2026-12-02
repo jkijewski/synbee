@@ -329,7 +329,7 @@ describe('rule engine', () => {
 describe('rules API', () => {
   it('needs a session, and offers choices built from the devices', async () => {
     const { db, rules, engine } = await setup();
-    const app = buildInternalServer({ db, version: 'test', zigbee: bridge, rules, engine });
+    const app = buildInternalServer({ webSetup: true, db, version: 'test', zigbee: bridge, rules, engine });
     expect((await app.inject({ method: 'GET', url: '/api/rules' })).statusCode).toBe(401);
     expect((await app.inject({ method: 'GET', url: '/api/rule-choices' })).statusCode).toBe(401);
     const headers = { cookie: await signIn(app) };

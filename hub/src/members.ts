@@ -2,8 +2,9 @@ import crypto from 'node:crypto';
 import { transaction, type Db } from './db.js';
 
 // App members (0020): the people who use the mobile app, what each may use, their paired phones and pairing codes.
-// Permissions are stored as revocations, so new actions and rooms are allowed by default. The only writer of the
-// members tables.
+// Permissions are stored as revocations. Each member has a choice for new actions and rooms: allowed, or hidden until
+// the owner allows them (the default for a new member); for "hidden", database triggers add the revocation when an
+// action or room is created (db.ts). Apart from those triggers, the only writer of the members tables.
 
 export const PAIRING_TTL_MS = 10 * 60 * 1000;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -27,6 +28,8 @@ export interface Member {
   devicesWithoutRoom: boolean;
   /** May pause alerts from the app (off until the owner allows it). */
   mayPauseAlerts: boolean;
+  /** Whether actions and rooms created from now on are allowed, or hidden until the owner allows them. */
+  newItemsAllowed: boolean;
   phones: Phone[];
   /** When the member's current pairing code expires, if one is waiting. */
   pairingUntil: number | null;
@@ -76,7 +79,9 @@ export class Members {
   }
 
   get(id: number): Member | null {
-    const row = this.db.prepare('SELECT id, name, no_room_allowed, may_pause_alerts FROM members WHERE id = ?').get(id) as { id: number; name: string; no_room_allowed: number; may_pause_alerts: number } | undefined;
+    const row = this.db.prepare('SELECT id, name, no_room_allowed, may_pause_alerts, new_items_allowed FROM members WHERE id = ?').get(id) as
+      | { id: number; name: string; no_room_allowed: number; may_pause_alerts: number; new_items_allowed: number }
+      | undefined;
     if (!row) return null;
     const ids = (sql: string) => (this.db.prepare(sql).all(id) as Array<{ x: number }>).map((r) => r.x);
     const phones = this.db
@@ -90,6 +95,7 @@ export class Members {
       revokedRooms: ids('SELECT room_id AS x FROM member_revoked_rooms WHERE member_id = ? ORDER BY room_id'),
       devicesWithoutRoom: row.no_room_allowed === 1,
       mayPauseAlerts: row.may_pause_alerts === 1,
+      newItemsAllowed: row.new_items_allowed === 1,
       phones: phones.map((p) => ({ ...p, outside: p.outside === 1 })),
       pairingUntil: code?.expires_at ?? null,
     };
@@ -98,7 +104,8 @@ export class Members {
   create(input: { name?: unknown }): Member {
     const name = cleanName(input.name, 'Name', 40);
     this.checkUnique(name, null);
-    const id = Number(this.db.prepare('INSERT INTO members (name) VALUES (?)').run(name).lastInsertRowid);
+    // A new member starts with new actions and rooms hidden until the owner allows them.
+    const id = Number(this.db.prepare('INSERT INTO members (name, new_items_allowed) VALUES (?, 0)').run(name).lastInsertRowid);
     return this.get(id)!;
   }
 
@@ -115,11 +122,12 @@ export class Members {
     if (this.db.prepare('DELETE FROM members WHERE id = ?').run(id).changes === 0) throw new MemberError('Unknown member', 404);
   }
 
-  setPermissions(id: number, input: { revokedActions?: unknown; revokedRooms?: unknown; devicesWithoutRoom?: unknown }): Member {
+  setPermissions(id: number, input: { revokedActions?: unknown; revokedRooms?: unknown; devicesWithoutRoom?: unknown; newItemsAllowed?: unknown }): Member {
     this.require(id);
     const actions = idList(input.revokedActions, 'Revoked actions');
     const rooms = idList(input.revokedRooms, 'Revoked rooms');
     if (input.devicesWithoutRoom !== undefined && typeof input.devicesWithoutRoom !== 'boolean') throw new MemberError('devicesWithoutRoom must be true or false');
+    if (input.newItemsAllowed !== undefined && typeof input.newItemsAllowed !== 'boolean') throw new MemberError('newItemsAllowed must be true or false');
     transaction(this.db, () => {
       this.db.prepare('DELETE FROM member_revoked_actions WHERE member_id = ?').run(id);
       this.db.prepare('DELETE FROM member_revoked_rooms WHERE member_id = ?').run(id);
@@ -128,6 +136,7 @@ export class Members {
       for (const a of actions) if (addAction.run(id, a).changes === 0) throw new MemberError(`Unknown action ${a}`);
       for (const r of rooms) if (addRoom.run(id, r).changes === 0) throw new MemberError(`Unknown room ${r}`);
       if (input.devicesWithoutRoom !== undefined) this.db.prepare('UPDATE members SET no_room_allowed = ? WHERE id = ?').run(Number(input.devicesWithoutRoom), id);
+      if (input.newItemsAllowed !== undefined) this.db.prepare('UPDATE members SET new_items_allowed = ? WHERE id = ?').run(Number(input.newItemsAllowed), id);
     });
     return this.get(id)!;
   }

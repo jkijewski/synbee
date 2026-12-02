@@ -42,7 +42,7 @@ function setup(withBackup = true, now = () => new Date()) {
   const restarts: string[] = [];
   const secrets = path.join(root, 'secrets');
   const coordinator = new Coordinator(secrets, '192.168.1.50:6638', () => (restarts.push('restart'), true));
-  const app = buildInternalServer({ db, version: 'test', backup, coordinator });
+  const app = buildInternalServer({ webSetup: true, db, version: 'test', backup, coordinator });
   return { root, data, db, backup, coordinator, restarts, secrets, app };
 }
 

@@ -255,6 +255,16 @@ const migrations: string[] = [
      tile TEXT NOT NULL,
      PRIMARY KEY (member_id, tile)
    );`,
+  // Per member, whether new actions and rooms are allowed or hidden until the owner allows them (0020). Members who
+  // existed before keep "allowed"; members.ts creates new ones with "hidden". The triggers add the revocations, so every
+  // way of creating an action or a room (the web page, the Tuya import) is covered.
+  `ALTER TABLE members ADD COLUMN new_items_allowed INTEGER NOT NULL DEFAULT 1 CHECK (new_items_allowed IN (0, 1));
+   CREATE TRIGGER new_action_hidden AFTER INSERT ON actions BEGIN
+     INSERT OR IGNORE INTO member_revoked_actions (member_id, action_id) SELECT id, NEW.id FROM members WHERE new_items_allowed = 0;
+   END;
+   CREATE TRIGGER new_room_hidden AFTER INSERT ON rooms BEGIN
+     INSERT OR IGNORE INTO member_revoked_rooms (member_id, room_id) SELECT id, NEW.id FROM members WHERE new_items_allowed = 0;
+   END;`,
 ];
 
 /** Copies of the database taken before migrations, kept next to it: the last few only. */

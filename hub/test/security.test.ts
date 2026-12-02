@@ -11,14 +11,14 @@ afterEach(async () => {
 
 describe('security', () => {
   it('asks for sign-in on the home listener for encoded API paths too', async () => {
-    const app = buildInternalServer({ db: openDatabase(':memory:'), version: 't' });
+    const app = buildInternalServer({ webSetup: true, db: openDatabase(':memory:'), version: 't' });
     closers.push(() => app.close());
     await signIn(app); // a password exists, but this request has no session
     for (const url of ['/%61pi/devices', '/api/%64evices', '/api/devices']) expect((await app.inject({ method: 'GET', url })).statusCode, url).toBe(401);
   });
 
   it('refuses outside host names (DNS rebinding) and changes from other origins', async () => {
-    const app = buildInternalServer({ db: openDatabase(':memory:'), version: 't' });
+    const app = buildInternalServer({ webSetup: true, db: openDatabase(':memory:'), version: 't' });
     closers.push(() => app.close());
     expect((await app.inject({ method: 'GET', url: '/api/health', headers: { host: 'evil.example.com' } })).statusCode).toBe(403);
     expect((await app.inject({ method: 'POST', url: '/api/auth/setup', headers: { host: 'evil.example.com' }, payload: { password: 'x'.repeat(12) } })).statusCode).toBe(403);
@@ -27,7 +27,7 @@ describe('security', () => {
   });
 
   it('marks API answers as not to be cached or sniffed', async () => {
-    const app = buildInternalServer({ db: openDatabase(':memory:'), version: 't' });
+    const app = buildInternalServer({ webSetup: true, db: openDatabase(':memory:'), version: 't' });
     closers.push(() => app.close());
     const res = await app.inject({ method: 'GET', url: '/api/health' });
     expect(res.headers['cache-control']).toBe('no-store');

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ChecksPage } from './Checks';
 import { SensorGroupsPage } from './SensorGroups';
 import { api, ApiError } from './api';
-import { SignIn, Setup } from './Auth';
+import { NoPassword, SignIn, Setup } from './Auth';
 import { Actions } from './Actions';
 import { Devices } from './devices/DeviceList';
 import { Import } from './Import';
@@ -23,7 +23,7 @@ const fromHash = (): Page => {
   const h = window.location.hash.slice(1).split('/')[0] as Page;
   return PAGES.includes(h) ? h : 'devices';
 };
-type AuthState = { setupRequired: boolean; signedIn: boolean };
+type AuthState = { setupRequired: boolean; webSetup: boolean; signedIn: boolean };
 
 export function App() {
   const [auth, setAuth] = useState<AuthState | null>(null);
@@ -47,7 +47,7 @@ export function App() {
 
   if (error) return <p className="card card-body mb-3 narrow error">{error}</p>;
   if (!auth) return <p className="card card-body mb-3 narrow muted">Loading…</p>;
-  if (auth.setupRequired) return <Setup onDone={refresh} />;
+  if (auth.setupRequired) return auth.webSetup ? <Setup onDone={refresh} /> : <NoPassword />;
   if (!auth.signedIn) return <SignIn onDone={refresh} />;
 
   // Everyday pages in the bar; setting up the hub under Administration. Light and sensor groups share one tab.

@@ -51,6 +51,19 @@ export function Setup({ onDone }: { onDone: () => void }) {
   );
 }
 
+/** A hub without an admin password, on the NAS: only the package wizard sets one (0005). */
+export function NoPassword() {
+  return (
+    <div className="card card-body mb-3 narrow">
+      <h2>No admin password yet</h2>
+      <p className="mb-0">
+        SynBee's admin password is set in DSM, by a DSM administrator: in Package Center, install the SynBee package again (or a newer version) and enter the password in
+        the wizard. Devices, actions and automations are kept.
+      </p>
+    </div>
+  );
+}
+
 export function SignIn({ onDone }: { onDone: () => void }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -73,8 +86,8 @@ export function SignIn({ onDone }: { onDone: () => void }) {
       {error && <p className="text-danger">{error}</p>}
       <button className="btn btn-primary btn-sm">Sign in</button>
       <p className="muted">
-        Forgot the password? A DSM administrator can reset it: in Package Center, install the SynBee package again (or a newer version) and
-        tick "Reset the hub's admin password" in the wizard. Devices, actions and automations are kept.
+        Forgot the password? A DSM administrator can set a new one: in Package Center, install the SynBee package again (or a newer version) and
+        enter the new password in the wizard's "Admin password" step. Devices, actions and automations are kept.
       </p>
     </form>
   );

@@ -109,17 +109,42 @@
     "step_title": "Admin password",
     "items": [
       {
-        "type": "singleselect",
-        "desc": "Only if you've forgotten the hub's admin password: reset it, so the hub asks for a new one. Devices, actions and automations are kept.",
+        "type": "password",
+        "desc": "The password for SynBee's web interface, at least 10 characters. It is stored only as a hash; DSM administrators can change it later in the SynBee package's upgrade wizard.",
         "subitems": [
           {
-            "key": "wizard_keep_password",
-            "desc": "Keep the current password",
-            "defaultValue": true
+            "key": "wizard_admin_password",
+            "desc": "Admin password",
+            "defaultValue": "",
+            "validator": {
+              "allowBlank": false,
+              "regex": {
+                "expr": "/^.{10,}$/",
+                "errorText": "Use at least 10 characters."
+              }
+            }
           },
           {
-            "key": "wizard_reset_password",
-            "desc": "Reset the hub's admin password",
+            "key": "wizard_admin_password_repeat",
+            "desc": "Repeat the password",
+            "defaultValue": "",
+            "validator": {
+              "allowBlank": false,
+              "regex": {
+                "expr": "/^.{10,}$/",
+                "errorText": "Use at least 10 characters."
+              }
+            }
+          }
+        ]
+      },
+      {
+        "type": "multiselect",
+        "desc": "Only to bring back the hub's data from a backup: SynBee keeps a copy of its database, without passwords or phone keys, as hub-backup.db in its data folder (the 'synbee' folder in the shared folder), refreshed every day. Restore one by putting it there (for example from Hyper Backup) and ticking this. The current database is kept in the package's private folder. Paired phones must be paired again.",
+        "subitems": [
+          {
+            "key": "wizard_restore_database",
+            "desc": "Restore the database from hub-backup.db",
             "defaultValue": false
           }
         ]

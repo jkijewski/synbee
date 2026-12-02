@@ -3,7 +3,7 @@ import type { Actions } from './actions.js';
 import { APP_API_PREFIX, APP_ROUTES, componentsSchema, fastifySchema } from './app-api-schema.js';
 import type { DeviceViews } from './device-views.js';
 import { MemberError, type Members, type PhoneIdentity } from './members.js';
-import { isLocalAddress } from './network.js';
+import { HomeNetwork } from './network.js';
 import { RateLimiter } from './rate-limit.js';
 import { roomColors } from './room-colors.js';
 import type { Rooms } from './rooms.js';
@@ -37,9 +37,11 @@ export interface AppServerDeps {
   tiles?: () => StatusTile[];
   /** Pausing alerts, for members the owner allows. */
   alertPause?: AlertPause;
+  /** What counts as the home network (0005); by default loopback and the NAS's own subnets. */
+  home?: HomeNetwork;
 }
 
-export function buildAppServer({ members, actions, rooms, actionRooms, views, version, https, access = () => defaultAppAccess, homeAddresses = () => [], port = 8443, tiles = () => [], alertPause }: AppServerDeps): FastifyInstance {
+export function buildAppServer({ members, actions, rooms, actionRooms, views, version, https, access = () => defaultAppAccess, homeAddresses = () => [], port = 8443, tiles = () => [], alertPause, home = new HomeNetwork() }: AppServerDeps): FastifyInstance {
   const options: FastifyServerOptions = {
     logger: false,
     bodyLimit: 16 * 1024,
@@ -76,14 +78,18 @@ export function buildAppServer({ members, actions, rooms, actionRooms, views, ve
     return reply.code(status).send({ error: status === 500 ? 'Something went wrong on the hub' : err.message });
   });
 
-  // The source address is the connection's own; forwarding headers are never trusted.
+  // The source address is the connection's own; a request with forwarding headers came through a proxy and counts as
+  // from outside (0005).
+  const atHome = new WeakMap<object, boolean>();
   app.addHook('onRequest', async (req, reply) => {
     const ip = req.socket.remoteAddress;
+    const fromHome = home.request(req);
+    atHome.set(req, fromHome);
     const route = req.routeOptions.url ?? '';
     // Away from home only when the owner allowed it (0021). Pairing works from anywhere: it needs a one-time code
     // the owner made in the last 10 minutes, and ping only says this is a SynBee hub.
     const pairingRoute = route === `${PREFIX}/pair` || route === `${PREFIX}/ping`;
-    if (!isLocalAddress(ip) && !access().outside && !pairingRoute) {
+    if (!fromHome && !access().outside && !pairingRoute) {
       reply.code(403).send({ error: 'The app works on the home network only; the owner can switch on "Using the app away from home" in SynBee' });
       return reply;
     }
@@ -105,7 +111,7 @@ export function buildAppServer({ members, actions, rooms, actionRooms, views, ve
       return reply;
     }
     // Away from home per phone: the owner allows each phone on the App users page.
-    if (!isLocalAddress(ip) && !phone.outside) {
+    if (!fromHome && !phone.outside) {
       reply.code(403).send({ error: "This phone isn't allowed to use SynBee away from home; the owner can allow it on the App users page" });
       return reply;
     }
@@ -129,13 +135,14 @@ export function buildAppServer({ members, actions, rooms, actionRooms, views, ve
   // The actions this phone's member may run (0011): checked ones only, not drafts, in the owner's order.
   const allowedActions = (memberId: number) => actions.list().filter((a) => !a.draft && members.actionAllowed(memberId, a.id));
 
-  // Lets the app check that an address is a SynBee hub, and which API it speaks, before pairing.
-  app.get(`${PREFIX}/ping`, schemaOf('GET', `${PREFIX}/ping`), async () => ({ hub: 'synbee', api: APP_API_VERSION, version }));
+  // Lets the app check that an address is a SynBee hub, and which API it speaks, before pairing. No version: anyone can
+  // ask, and a version would tell them which weaknesses to try.
+  app.get(`${PREFIX}/ping`, schemaOf('GET', `${PREFIX}/ping`), async () => ({ hub: 'synbee', api: APP_API_VERSION }));
 
   app.post<{ Body: { code?: unknown; phoneName?: unknown } }>(`${PREFIX}/pair`, schemaOf('POST', `${PREFIX}/pair`), async (req, reply) => {
     try {
       // A phone paired away from home is evidently meant to be used there, so it is allowed away from home at once.
-      const { token, member, phone } = members.pair(req.body?.code, req.body?.phoneName, { outside: !isLocalAddress(req.socket.remoteAddress) });
+      const { token, member, phone } = members.pair(req.body?.code, req.body?.phoneName, { outside: atHome.get(req) !== true });
       return { token, member: member.name, phone: phone.name };
     } catch (err) {
       if (err instanceof MemberError) return reply.code(err.status).send({ error: err.message });

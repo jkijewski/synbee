@@ -34,7 +34,8 @@ export function Members() {
       <div className="card card-body mb-3">
         <h2>App users</h2>
         <p className="muted">
-          People who use the SynBee app on their phones. Each can see and run everything until you take something away. The app works on the home network
+          People who use the SynBee app on their phones. You choose what each may see and run; actions and rooms you add later stay hidden from a new user until you
+          allow them, unless you choose otherwise for that user. The app works on the home network
           {app ? `, on port ${app.port}` : ''}, and away from home when you allow it below. Nobody can change settings from it.
         </p>
         {!app && <p className="text-warning">The app listener isn't running on this hub, so phones can't be paired.</p>}
@@ -191,7 +192,7 @@ function MemberCard({ member, actions, rooms, membership, canPair, onChange }: {
       setError((err as ApiError).message);
     }
   };
-  const permissions = (change: Partial<Pick<Member, 'revokedActions' | 'revokedRooms' | 'devicesWithoutRoom'>>) =>
+  const permissions = (change: Partial<Pick<Member, 'revokedActions' | 'revokedRooms' | 'devicesWithoutRoom' | 'newItemsAllowed'>>) =>
     run(() =>
       api('PUT', `/api/members/${member.id}/permissions`, {
         revokedActions: member.revokedActions,
@@ -359,6 +360,18 @@ function MemberCard({ member, actions, rooms, membership, canPair, onChange }: {
             ))}
         </section>
       </details>
+      <label className="line small mt-2 mb-0">
+        New actions and rooms:
+        <select
+          className="form-select form-select-sm"
+          style={{ width: 'auto' }}
+          value={member.newItemsAllowed ? 'allowed' : 'hidden'}
+          onChange={(e) => void permissions({ newItemsAllowed: e.target.value === 'allowed' })}
+        >
+          <option value="hidden">hidden until I allow them</option>
+          <option value="allowed">allowed</option>
+        </select>
+      </label>
       <label className="line small mt-2 mb-0">
         <input className="form-check-input" type="checkbox" checked={member.mayPauseAlerts ?? false} onChange={(e) => void run(() => api('PUT', `/api/members/${member.id}/pause-alerts`, { allowed: e.target.checked }))} />
         May pause alerts from the app (nothing goes to Synology Chat while paused)

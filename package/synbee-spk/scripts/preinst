@@ -9,6 +9,7 @@ valid_port "${wizard_internal_port:-}" || { log_err "Invalid web interface port.
 valid_port "${wizard_app_port:-}" || { log_err "Invalid phone app port. Use 1025 to 65535."; exit 1; }
 [ "$wizard_internal_port" != "$wizard_app_port" ] || { log_err "The two ports must differ."; exit 1; }
 valid_coordinator "${wizard_coordinator:-}" || { log_err "Invalid coordinator address. Use host:port."; exit 1; }
+check_admin_password required || exit 1
 for p in "$wizard_internal_port" "$wizard_app_port" "$MQTT_PORT"; do
     if port_in_use "$p"; then
         log_err "Port $p is already in use on this NAS. Choose another."

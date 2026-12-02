@@ -1,5 +1,6 @@
 import { HistorySettings } from './history/HistorySettings';
 import { LocationSettings } from './LocationSettings';
+import { HomeNetworkSettings } from './HomeNetworkSettings';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, onGateway } from './api';
 import { useApi } from './useApi';
@@ -98,6 +99,7 @@ export function StatusPage() {
       {status?.database && <UpgradesPanel db={status.database} />}
       <UnitsSettings />
       <LocationSettings />
+      <HomeNetworkSettings />
       <HistorySettings />
       <LogsPanel />
       <p className="small muted mt-3">
@@ -172,14 +174,17 @@ function UpgradesPanel({ db }: { db: Database }) {
       )}
       <div className="row small">
         <div className="col-md-6">
-          <strong>Database copies</strong> (next to hub.db in the SynBee shared folder)
+          <strong>Database copies</strong> (in the package's private folder)
           {db.snapshots.length === 0 ? (
             <p className="text-body-secondary mb-0">None yet: one is made at the next upgrade that changes the database.</p>
           ) : (
             <ul className="mb-0">
               {db.snapshots.map((s) => (
                 <li key={s.name}>
-                  <code>{s.name}</code> · {mb(s.bytes)}
+                  <code>{s.name}</code> · {mb(s.bytes)} ·{' '}
+                  <a href={`/api/database-copies/${encodeURIComponent(s.name)}`} download>
+                    download
+                  </a>
                 </li>
               ))}
             </ul>
@@ -203,9 +208,11 @@ function UpgradesPanel({ db }: { db: Database }) {
       <details className="small mt-2">
         <summary>Going back to an older version</summary>
         <p className="mt-2 mb-0">
-          An older SynBee refuses a newer database, on purpose. To go back: stop SynBee in Package Center, uninstall it keeping its data, rename the copy made before the
-          upgrade (e.g. <code>hub.db.before-v17-…</code>) to <code>hub.db</code> in the SynBee shared folder, and install the older package. Zigbee2MQTT's copies are needed
-          only if its own data was damaged; ask for help before restoring one, as it holds the network key.
+          An older SynBee refuses a newer database, on purpose. To go back: download the copy made before the upgrade (e.g. <code>hub.db.before-v17-…</code>; downloads
+          leave out the admin password and the phones' keys), put it in the SynBee shared folder as <code>hub-backup.db</code>, and install the older package with
+          "Restore the database from hub-backup.db" ticked in its wizard (SynBee before 1.2.0 has no such option: uninstall keeping data and name the copy{' '}
+          <code>hub.db</code> instead). Then pair the phones again. Zigbee2MQTT's copies are needed only if its
+          own data was damaged; ask for help before restoring one, as it holds the network key.
         </p>
       </details>
     </div>

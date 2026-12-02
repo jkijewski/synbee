@@ -1,7 +1,7 @@
 import type { Db } from './db.js';
 import { Devices } from './devices.js';
 import type { ExposedProperty } from './exposes.js';
-import { memberChannel } from './group-members.js';
+import { memberChannel, memberProperties } from './group-members.js';
 import { CommandError, type GroupControl } from './ports.js';
 
 // Light groups: Zigbee2MQTT groups with a display name in the hub. A member is a light, a switch or plug, or one
@@ -16,6 +16,8 @@ export interface GroupMember {
   channel?: string;
   /** …and the name shown for it: the owner's label, else the channel's own name. */
   channelName?: string;
+  /** The group settings this member takes (state, brightness, color…), for the web Groups page. */
+  controls?: string[];
 }
 
 export interface LightGroup {
@@ -80,12 +82,16 @@ export class LightGroups {
     const known = this.zigbee?.groups().length ? this.zigbee.knownDevices() : [];
     const member = (m: { ieee_address: string; endpoint: number }): GroupMember => {
       const ieee = m.ieee_address.toLowerCase();
-      const channel = memberChannel(known.find((d) => d.ieee_address.toLowerCase() === ieee), m.endpoint);
+      const device = known.find((d) => d.ieee_address.toLowerCase() === ieee);
+      const channel = memberChannel(device, m.endpoint);
       return {
         ieee,
         endpoint: m.endpoint,
         name: names.get(ieee),
         ...(channel ? { channel, channelName: registry.label(ieee, channel) ?? channel } : {}),
+        controls: memberProperties(device, m.endpoint)
+          .filter((p) => p.writable)
+          .map((p) => p.property),
       };
     };
     return rows.map((r) => {

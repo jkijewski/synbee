@@ -131,6 +131,8 @@ export class DeviceViews {
       const targets = s.kind === 'device' ? [{ ieee: s.device, values: s.values }] : this.groupTargets(s.group, s.values);
       if (targets.length === 0) return null;
       for (const t of targets) {
+        // A member the step's settings aren't for (a relay, for a colour) isn't part of what it shows.
+        if (s.kind === 'group' && Object.keys(t.values).length === 0) continue;
         const ieee = t.ieee;
         const values = { ...(out.get(ieee) ?? {}), ...t.values };
         delete values[TRANSITION];
@@ -163,6 +165,7 @@ export class DeviceViews {
       // A group's switch channel is looked at through its own on/off (state_l2).
       const targets = s.kind === 'device' ? [{ ieee: s.device, values: s.values }] : this.groupTargets(s.group, { state: 'ON', ...s.values });
       for (const t of targets) {
+        if (Object.keys(t.values).length === 0) continue;
         const stateKeys = Object.keys(t.values).filter((k) => k === 'state' || k.startsWith('state_'));
         for (const k of stateKeys.length ? stateKeys : ['state']) {
           const on = isOn(t.ieee, k);

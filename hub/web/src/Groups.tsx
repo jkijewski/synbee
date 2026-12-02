@@ -218,12 +218,17 @@ export function Groups() {
                     .filter((p) => p.writable)
                     .map((p) => {
                       const ui = featureUI(p);
+                      // Only members that have a setting take it; on/off goes to all of them.
+                      const takers = g.members.filter((m) => m.controls?.includes(p.property));
                       return (
                         <div className="line" key={p.property}>
                           <span className="small muted" style={{ minWidth: '6rem' }}>
                             {featureFor(p).label}
                           </span>
                           <ui.Control prop={p} value={undefined} onSend={(values) => void call(() => api('POST', `/api/groups/${g.id}/command`, withLightOn(g.properties, values)))} />
+                          <span className="small muted">
+                            {takers.length === g.members.length ? 'all' : takers.map((m) => choiceLabel({ name: m.name ?? m.ieee, channelName: m.channelName })).join(', ')}
+                          </span>
                         </div>
                       );
                     })}

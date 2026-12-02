@@ -220,16 +220,25 @@ A light group's members SHALL be lights, on/off switches and plugs, and single o
 - **THEN** only the LED channel leaves the group, and spot and regał stay
 
 ### Requirement: Light group controls
-A group SHALL offer a light's controls (brightness, colour, white temperature) when any member is a light, and on/off only when all its members are switches and channels. Switches and channels SHALL follow the group's on/off, and a brightness, colour or white temperature SHALL switch them on, as it does lights. A group's look in words SHALL count each switch or channel as "On" or "Off" from its own on/off.
+A group SHALL offer every setting any of its members has (on/off, brightness, colour, white temperature), with the ranges of all members together. On/off SHALL go to every member. Any other setting SHALL go only to the members that have it, with the on/off that comes with it, and members without it SHALL NOT change. The group's card on the web Groups page SHALL show, for each setting, which members take it, or "all".
+
+#### Scenario: Plain and dimmable light
+- **GIVEN** a group of a plain on/off light and a dimmable light, both off
+- **WHEN** the owner switches the group on, then sets its brightness to 30 %
+- **THEN** both lights switch on, and only the dimmable light dims to 30 %
+
+#### Scenario: Colour leaves relays alone
+- **GIVEN** a group of a colour bulb that is off and two channels of "biurko komputerowe" that are off
+- **WHEN** the owner chooses red for the group
+- **THEN** the bulb switches on in red, and both channels stay off
+
+#### Scenario: Who takes what
+- **WHEN** the owner opens the group of a colour bulb and a dimmable white light
+- **THEN** its card shows on/off for all, brightness for both lights, and colour for the colour bulb only
 
 #### Scenario: Switch channels only
 - **WHEN** the owner switches off the group of the three channels of "biurko komputerowe"
-- **THEN** the group offers only On and Off, and all three channels switch off
-
-#### Scenario: Lights and a relay together
-- **GIVEN** a group of two bulbs and one switch channel
-- **WHEN** the owner sets the group's brightness to 50 %
-- **THEN** the bulbs switch on at 50 %, and the switch channel switches on
+- **THEN** the group offers only on/off, and all three channels switch off
 
 ### Requirement: A missed command is sent once more
 A command that isn't confirmed in time SHALL be sent once more, if that can't apply twice: a toggle SHALL be repeated as the value it was meant to reach, and relative changes SHALL NOT be repeated. If it still isn't confirmed, the command SHALL fail.

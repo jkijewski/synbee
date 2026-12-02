@@ -1,5 +1,5 @@
 import { flattenExposes, type ExposedProperty } from './exposes.js';
-import { LIGHT_LOOK } from './features/index.js';
+import { relativeKeys, TRANSITION } from './features/index.js';
 import { isLight, lightSummary, summaryWords, type LightMode } from './features/light-summary.js';
 import type { Z2mDevice } from './ports.js';
 
@@ -85,42 +85,71 @@ export function groupChoices(device: Z2mDevice | undefined): GroupChoice[] {
 }
 
 /**
- * What a group can be set to: when any member is a light, the first light's properties (brightness, colour, white
- * temperature), and the other members follow its on/off; otherwise only on/off. A channel's on/off is the group's `state`.
+ * What one member offers a group: a channel its on/off (as the group's `state`), a device its main controls (not its
+ * settings or diagnostics, nor the controls of one of its endpoints).
  */
-export function groupProperties(members: Array<{ device: Z2mDevice | undefined; endpoint?: number }>): ExposedProperty[] {
-  const known = members.filter((m) => m.device?.definition);
-  const light = known.find((m) => !memberChannel(m.device, m.endpoint) && isLight(propsOf(m.device)));
-  const first = light ?? known[0];
-  if (!first) return [];
-  const props = propsOf(first.device);
-  const channel = memberChannel(first.device, first.endpoint);
-  if (!channel) return props;
-  const { endpoint: _endpoint, ...prop } = channelStateProp(props, channel)!;
-  return [{ ...prop, property: 'state', name: 'state' }];
+export function memberProperties(device: Z2mDevice | undefined, endpoint: number | undefined): ExposedProperty[] {
+  const props = propsOf(device);
+  const channel = memberChannel(device, endpoint);
+  if (channel) {
+    const { endpoint: _endpoint, ...prop } = channelStateProp(props, channel)!;
+    return [{ ...prop, property: 'state', name: 'state' }];
+  }
+  return props.filter((p) => !p.category && !p.endpoint);
+}
+
+/** Whether a member takes this group value: one of its own properties, or a relative change of one (brightness_step). */
+export function memberTakes(device: Z2mDevice | undefined, endpoint: number | undefined, key: string): boolean {
+  const own = memberProperties(device, endpoint);
+  return own.some((p) => p.property === key && p.writable) || relativeKeys(own).has(key);
 }
 
 /**
- * Values sent to a group, as one member takes them. A light takes them all. A switch channel takes the group's on/off as
- * its own (`state_<channel>`), and a switch or plug its `state`; a brightness, colour or white temperature means "on"
- * for both, as it does for a light, so a group's look switches its relays on too.
+ * What a group can be set to: everything any member can do (on/off, brightness, colour, white temperature…), so a
+ * group of a dimmable and a plain light offers brightness. Ranges and choices are those of all members together.
  */
-export function memberValues(device: Z2mDevice | undefined, endpoint: number | undefined, values: Record<string, unknown>): Record<string, unknown> {
-  const channel = memberChannel(device, endpoint);
-  const props = propsOf(device);
-  if (!channel && (isLight(props) || !isOnOff(props))) return values;
-  const state = 'state' in values ? values.state : Object.keys(values).some((k) => LIGHT_LOOK.includes(k)) ? 'ON' : undefined;
-  if (state === undefined) return {};
-  return { [channel ? `state_${channel}` : 'state']: state };
+export function groupProperties(members: Array<{ device: Z2mDevice | undefined; endpoint?: number }>): ExposedProperty[] {
+  const out = new Map<string, ExposedProperty>();
+  for (const m of members) {
+    if (!m.device?.definition) continue;
+    for (const p of memberProperties(m.device, m.endpoint)) {
+      const seen = out.get(p.property);
+      if (!seen) {
+        out.set(p.property, { ...p });
+        continue;
+      }
+      seen.writable ||= p.writable;
+      seen.readable ||= p.readable;
+      if (p.min !== undefined) seen.min = seen.min === undefined ? p.min : Math.min(seen.min, p.min);
+      if (p.max !== undefined) seen.max = seen.max === undefined ? p.max : Math.max(seen.max, p.max);
+      if (p.values) seen.values = [...new Set([...(seen.values ?? []), ...p.values])];
+      // Members on different steps: any value in the range is offered, and each device rounds to its own.
+      if (seen.step !== p.step) delete seen.step;
+    }
+  }
+  return [...out.values()];
 }
 
-/** Whether a group's members include a switch, channel or plug that takes a light's look only as "on" (memberValues). */
-export function hasSwitchMembers(members: Array<{ device: Z2mDevice | undefined; endpoint?: number }>): boolean {
-  return members.some((m) => {
-    if (memberChannel(m.device, m.endpoint)) return true;
-    const props = propsOf(m.device);
-    return !isLight(props) && isOnOff(props);
-  });
+/**
+ * Values sent to a group, as one member takes them: only what it can do. An on/off alone goes to every member (a
+ * channel as its own `state_<channel>`). A brightness, colour or white temperature goes only to members that have it,
+ * with the on/off that comes with it; a member with none of the command's settings takes nothing, so a relay or a
+ * plain light doesn't switch on for a dimming or a colour.
+ */
+export function memberValues(device: Z2mDevice | undefined, endpoint: number | undefined, values: Record<string, unknown>): Record<string, unknown> {
+  const settings = Object.keys(values).filter((k) => k !== 'state' && k !== TRANSITION);
+  const mine = settings.filter((k) => memberTakes(device, endpoint, k));
+  if (settings.length > 0 && mine.length === 0) return {};
+  const out: Record<string, unknown> = Object.fromEntries(mine.map((k) => [k, values[k]]));
+  if ('state' in values && memberTakes(device, endpoint, 'state')) out.state = values.state;
+  if (Object.keys(out).length === 0) return {};
+  if (TRANSITION in values) out[TRANSITION] = values[TRANSITION];
+  const channel = memberChannel(device, endpoint);
+  if (channel && 'state' in out) {
+    out[`state_${channel}`] = out.state;
+    delete out.state;
+  }
+  return out;
 }
 
 /** Whether a member is on, from its reported state; undefined when it hasn't said. */

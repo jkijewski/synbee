@@ -166,8 +166,11 @@ export interface LightGroup {
   name: string;
   created: boolean;
   z2mName: string | null;
-  /** A member is a whole device, or one channel of a multi-channel switch (its endpoint, `channel` and `channelName`). */
-  members: Array<{ ieee: string; endpoint?: number; name?: string; channel?: string; channelName?: string }>;
+  /**
+   * A member is a whole device, or one channel of a multi-channel switch (its endpoint, `channel` and `channelName`);
+   * `controls` are the group settings it takes.
+   */
+  members: Array<{ ieee: string; endpoint?: number; name?: string; channel?: string; channelName?: string; controls?: string[] }>;
   plannedMembers: Array<{ ieee: string; name?: string }>;
   note: string;
   properties: Property[];

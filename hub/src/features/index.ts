@@ -135,7 +135,7 @@ export function confirmationFor(props: ExposedProperty[], values: Record<string,
 }
 
 /** Settings that only make sense on a lit light. */
-export const LIGHT_LOOK = ['brightness', 'color', 'color_temp', 'white_brightness'];
+const LIGHT_LOOK = ['brightness', 'color', 'color_temp', 'white_brightness'];
 
 /**
  * Choosing a colour, brightness or white temperature means "show me this": add `state: ON` when the light can be

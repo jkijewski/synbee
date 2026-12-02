@@ -5,11 +5,11 @@ import type { Db } from './db.js';
 import { Devices } from './devices.js';
 import { normalisePress, type ButtonPress } from './buttons.js';
 import { flattenExposes, type ExposedProperty } from './exposes.js';
-import { checkValues, confirms, LIGHT_LOOK, relativeKeys, TRANSITION, withLightOn } from './features/index.js';
+import { checkValues, confirms, relativeKeys, TRANSITION, withLightOn } from './features/index.js';
 import type { LightMode } from './features/light-summary.js';
 import { fitLightValues, isTuyaDatapoint, lightMessages, repeatable, supportsFade, withoutFade, withoutUnsupportedFade, z2mFriendlyName } from './device-kinds.js';
 import { CommandError, type DeviceControl, type DeviceEvents, type GroupControl, type Z2mDevice, type Z2mGroup } from './ports.js';
-import { groupProperties, hasSwitchMembers, memberValues } from './group-members.js';
+import { groupProperties, memberValues } from './group-members.js';
 
 export { CommandError, type Z2mDevice, type Z2mGroup } from './ports.js';
 
@@ -264,14 +264,8 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
     // Zigbee group broadcast, so each member gets the command itself. A fade goes only if every member supports one.
     if (members.some(isTuyaDatapoint)) {
       const failed: string[] = [];
-      // Like a broadcast, each member takes only what it can do: a white-only light in the group ignores a colour, and
-      // a switch channel takes only its own on/off (state_l2).
-      const own = (d: Z2mDevice, endpoint: number) => {
-        const props = flattenExposes(d.definition?.exposes);
-        const relative = relativeKeys(props);
-        const mine = memberValues(d, endpoint, values);
-        return Object.fromEntries(Object.entries(mine).filter(([k]) => k === TRANSITION || relative.has(k) || props.some((p) => p.property === k)));
-      };
+      // Each member takes only what it can do (memberValues): a white-only light no colour, a relay only on and off.
+      const own = (d: Z2mDevice, endpoint: number) => memberValues(d, endpoint, values);
       // All lights at once, each with its own paced messages (lightMessages); a short stagger keeps their first
       // messages from leaving the coordinator at the same instant.
       await Promise.all(
@@ -288,15 +282,31 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
       return;
     }
     // Per-member commands above switch each light on themselves; a broadcast does it here (0009).
-    const lit = withLightOn(this.groupProperties(group), values);
-    const sent = members.every(supportsFade) ? lit : withoutFade(lit);
-    await this.client.publishAsync(`${this.base}/${g.friendly_name}/set`, JSON.stringify(sent), { qos: 1 });
-    // Lights take a look switched on in one level command, which relays don't have: a plain "on" after it switches the
-    // group's switches and channels on too, and changes nothing for the lights, which are on by then.
-    const on = this.groupProperties(group).find((p) => p.property === 'state' && p.writable)?.valueOn ?? 'ON';
-    if (sent.state === on && Object.keys(sent).some((k) => LIGHT_LOOK.includes(k)) && hasSwitchMembers(resolved)) {
-      await this.client.publishAsync(`${this.base}/${g.friendly_name}/set`, JSON.stringify({ state: on }), { qos: 1 });
+    const props = this.groupProperties(group);
+    let sent = withLightOn(props, values);
+    if (!members.every(supportsFade)) sent = withoutFade(sent);
+    // A broadcast reaches every member, and Zigbee2MQTT sends a group's "on" as an On command that relays and plain
+    // lights obey. When a setting (colour, white temperature, brightness) isn't for every member, the broadcast carries
+    // no on/off: a brightness switches on only the lights that dim (Move to Level with On/Off), and the lights that take
+    // the setting are switched on one by one before it.
+    const on = sent.state;
+    const settings = Object.keys(sent).filter((k) => k !== 'state' && k !== TRANSITION);
+    if (settings.length > 0 && on !== undefined && resolved.some((m) => Object.keys(memberValues(m.device, m.endpoint, sent)).length === 0)) {
+      const offState = props.find((p) => p.property === 'state')?.valueOff ?? 'OFF';
+      if (on !== offState && !('brightness' in sent)) {
+        for (const m of resolved) {
+          const mine = memberValues(m.device, m.endpoint, sent);
+          if ('state' in mine && this.states.get(m.device.ieee_address.toLowerCase())?.state !== on) {
+            await this.client.publishAsync(`${this.base}/${m.device.friendly_name}/set`, JSON.stringify({ state: on }), { qos: 1 });
+          }
+        }
+      }
+      if (on !== offState) {
+        const { state: _state, ...rest } = sent;
+        sent = rest;
+      }
     }
+    await this.client.publishAsync(`${this.base}/${g.friendly_name}/set`, JSON.stringify(sent), { qos: 1 });
   }
 
   deviceState(ieee: string): Record<string, unknown> | undefined {

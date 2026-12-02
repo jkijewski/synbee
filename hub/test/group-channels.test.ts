@@ -33,6 +33,19 @@ const PLUG = '0x00158d0000000106';
 const LOCK = sampleSensors.find((d) => d.friendly_name === 'front_lock')!;
 const all = [...sampleDevices, ...sampleBulbs, ...sampleSensors] as unknown as Z2mDevice[];
 const dev = (ieee: string) => all.find((d) => d.ieee_address === ieee)!;
+const light = (ieee: string, features: unknown[]): Z2mDevice => ({
+  ieee_address: ieee,
+  friendly_name: ieee,
+  type: 'Router',
+  supported: true,
+  definition: { model: 'X', vendor: 'X', description: 'X', exposes: [{ type: 'light', features }], options: [] },
+});
+const STATE = { type: 'binary', name: 'state', property: 'state', access: 7, value_on: 'ON', value_off: 'OFF', value_toggle: 'TOGGLE' };
+const BRIGHTNESS = { type: 'numeric', name: 'brightness', property: 'brightness', access: 7, value_min: 0, value_max: 254 };
+/** An on/off-only light, a dimmable white one, and one with a wider brightness range. */
+const PLAIN = light('0x0000000000000a01', [STATE]);
+const DIMMABLE = light('0x0000000000000a02', [STATE, BRIGHTNESS]);
+const WIDE = light('0x0000000000000a03', [STATE, { ...BRIGHTNESS, value_min: 1, value_max: 1000 }]);
 
 describe('what a light group can hold (pure)', () => {
   it('offers each channel of a multi-channel switch with its endpoint, and whole lights and plugs', () => {
@@ -58,21 +71,31 @@ describe('what a light group can hold (pure)', () => {
     expect(endpointNumber({ ...dev(SWITCH), endpoints: { '1': { name: 'l1' }, '2': { name: 'l1' } } }, 'l1')).toBeUndefined();
   });
 
-  it("sends a channel the group's on/off as its own, and a look as on", () => {
-    expect(memberValues(dev(SWITCH), 2, { state: 'OFF' })).toEqual({ state_l2: 'OFF' });
-    expect(memberValues(dev(SWITCH), 2, { brightness: 120, transition: 1 })).toEqual({ state_l2: 'ON' });
+  it('sends each member only what it can do: on/off to all, a setting only to members that have it', () => {
+    expect(memberValues(dev(SWITCH), 2, { state: 'OFF', transition: 1 })).toEqual({ state_l2: 'OFF', transition: 1 });
+    // A relay channel, a plug and a plain light don't switch on for a brightness or a colour.
+    expect(memberValues(dev(SWITCH), 2, { state: 'ON', brightness: 120 })).toEqual({});
     expect(memberValues(dev(SWITCH), 2, { brightness_step: 20 })).toEqual({});
-    expect(memberValues(dev(PLUG), 1, { color: { hex: '#ff0000' } })).toEqual({ state: 'ON' });
+    expect(memberValues(dev(PLUG), 1, { state: 'ON', color: { hex: '#ff0000' } })).toEqual({});
+    expect(memberValues(PLAIN, 1, { state: 'ON' })).toEqual({ state: 'ON' });
+    expect(memberValues(PLAIN, 1, { state: 'ON', brightness: 120 })).toEqual({});
+    // A dimmable white light takes the brightness and its "on", not the colour.
+    expect(memberValues(DIMMABLE, 1, { state: 'ON', brightness: 120, color: { hex: '#ff0000' } })).toEqual({ state: 'ON', brightness: 120 });
+    expect(memberValues(DIMMABLE, 1, { brightness_step: -51, transition: 1 })).toEqual({ brightness_step: -51, transition: 1 });
     expect(memberValues(dev(BULB), 11, { state: 'ON', brightness: 120 })).toEqual({ state: 'ON', brightness: 120 });
   });
 
-  it('gives a group light controls when any member is a light, otherwise on/off only', () => {
+  it('offers everything any member can do, on/off only for switch channels', () => {
     const channels = groupProperties([1, 2, 3].map((endpoint) => ({ device: dev(SWITCH), endpoint })));
     expect(channels).toHaveLength(1);
     expect(channels[0]).toMatchObject({ property: 'state', writable: true, valueOn: 'ON', valueOff: 'OFF' });
     expect(channels[0]!.endpoint).toBeUndefined();
-    const mixed = groupProperties([{ device: dev(SWITCH), endpoint: 1 }, { device: dev(PLUG), endpoint: 1 }, { device: dev(BULB), endpoint: 11 }]);
-    expect(mixed.map((p) => p.property)).toEqual(expect.arrayContaining(['state', 'brightness', 'color']));
+    // A plain light and a dimmable one: on/off and brightness.
+    expect(groupProperties([{ device: PLAIN }, { device: DIMMABLE }]).map((p) => p.property)).toEqual(['state', 'brightness']);
+    const mixed = groupProperties([{ device: dev(SWITCH), endpoint: 1 }, { device: DIMMABLE }, { device: dev(BULB), endpoint: 11 }]);
+    expect(mixed.map((p) => p.property)).toEqual(expect.arrayContaining(['state', 'brightness', 'color', 'color_temp']));
+    // Ranges of all members together.
+    expect(groupProperties([{ device: DIMMABLE }, { device: WIDE }]).find((p) => p.property === 'brightness')).toMatchObject({ min: 0, max: 1000 });
   });
 
   it('reads each member from its own on/off and says the group in words', () => {
@@ -108,9 +131,9 @@ describe('a group of switch channels, with the port fake', () => {
   it('lists the members as channels with their names, and switches each channel', async () => {
     const { fake, groups, g } = await setup();
     expect(groups.get(g.id)!.members).toEqual([
-      { ieee: SWITCH, endpoint: 1, name: 'biurko robocze', channel: 'l1', channelName: 'spot' },
-      { ieee: SWITCH, endpoint: 2, name: 'biurko robocze', channel: 'l2', channelName: 'LED' },
-      { ieee: SWITCH, endpoint: 3, name: 'biurko robocze', channel: 'l3', channelName: 'regał' },
+      { ieee: SWITCH, endpoint: 1, name: 'biurko robocze', channel: 'l1', channelName: 'spot', controls: ['state'] },
+      { ieee: SWITCH, endpoint: 2, name: 'biurko robocze', channel: 'l2', channelName: 'LED', controls: ['state'] },
+      { ieee: SWITCH, endpoint: 3, name: 'biurko robocze', channel: 'l3', channelName: 'regał', controls: ['state'] },
     ]);
     expect(groups.get(g.id)!.properties.map((p) => p.property)).toEqual(['state']);
     await groups.command(g.id, { state: 'ON' });
@@ -174,7 +197,7 @@ describe('a group of switch channels, through Zigbee2MQTT (simulator)', () => {
     }
   };
 
-  it('creates the group with endpoints, lists channels as choices, and switches channels and relays with the lights', async () => {
+  it('creates the group with endpoints, lists channels as choices, and keeps relays out of the lights\' settings', async () => {
     const db = openDatabase(':memory:');
     sim = await startSimulator({ devices: [...structuredClone(sampleDevices), ...structuredClone(sampleBulbs)] });
     bridge = new ZigbeeBridge(db, sim.url);
@@ -215,13 +238,36 @@ describe('a group of switch channels, through Zigbee2MQTT (simulator)', () => {
     expect((await call('PUT', `/api/groups/${id}/members`, { members: [{ ieee: SWITCH, endpoint: 1 }, { ieee: SWITCH, endpoint: 3 }] })).statusCode).toBe(200);
     expect(sim.groups[0]!.members.map((m) => m.endpoint)).toEqual([1, 3]);
 
-    // With a bulb in the group, a look also goes out as a plain "on" for the relay channels.
+    // With a bulb in the group: on/off for all, a brightness or colour only for the bulb.
     expect((await call('PUT', `/api/groups/${id}/members`, { members: [{ ieee: SWITCH, endpoint: 1 }, { ieee: SWITCH, endpoint: 3 }, { ieee: BULB }] })).statusCode).toBe(200);
     await until(() => bridge!.groups()[0]?.members.length === 3);
-    const before = sim.sets.length;
+    const group = ((await call('GET', '/api/groups')).json() as Array<{ id: number; members: Array<{ ieee: string; controls: string[] }>; properties: Array<{ property: string }> }>).find((g) => g.id === id)!;
+    expect(group.properties.map((p) => p.property)).toEqual(expect.arrayContaining(['state', 'brightness', 'color']));
+    expect(group.members.find((m) => m.ieee === SWITCH)!.controls).toEqual(['state']);
+    expect(group.members.find((m) => m.ieee === BULB)!.controls).toEqual(expect.arrayContaining(['state', 'brightness', 'color']));
+
+    let before = sim.sets.length;
     expect((await call('POST', `/api/groups/${id}/command`, { brightness: 128 })).json()).toEqual({ ok: true });
+    await until(() => sim!.sets.length > before);
+    // No on/off in the broadcast: Move to Level with On/Off switches on only the lights that dim.
+    expect(sim.sets.slice(before)).toEqual([{ name: 'komputerowy', payload: { brightness: 128 } }]);
+    await until(() => bridge!.deviceState(BULB)?.state === 'ON');
+    expect(bridge.deviceState(SWITCH)).toMatchObject({ state_l1: 'OFF', state_l3: 'OFF' });
+
+    // A colour with the bulb off: the bulb is switched on by itself first, then the colour goes to the group.
+    await sim.report('salon_gora', { state: 'OFF' });
+    await until(() => bridge!.deviceState(BULB)?.state === 'OFF');
+    before = sim.sets.length;
+    expect((await call('POST', `/api/groups/${id}/command`, { color: { hex: '#ff0000' } })).json()).toEqual({ ok: true });
     await until(() => sim!.sets.length >= before + 2);
-    expect(sim.sets.slice(before).map((s) => s.payload)).toEqual([expect.objectContaining({ state: 'ON', brightness: 128 }), { state: 'ON' }]);
+    expect(sim.sets.slice(before)).toEqual([
+      { name: 'salon_gora', payload: { state: 'ON' } },
+      { name: 'komputerowy', payload: { color: { hex: '#ff0000' } } },
+    ]);
+    expect(bridge.deviceState(SWITCH)).toMatchObject({ state_l1: 'OFF', state_l3: 'OFF' });
+
+    // On/off: everyone.
+    expect((await call('POST', `/api/groups/${id}/command`, { state: 'ON' })).json()).toEqual({ ok: true });
     await until(() => bridge!.deviceState(SWITCH)?.state_l1 === 'ON' && bridge!.deviceState(SWITCH)?.state_l3 === 'ON');
     expect(bridge.deviceState(SWITCH)?.state_l2).toBe('OFF');
   });

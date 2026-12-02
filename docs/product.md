@@ -23,7 +23,7 @@ Many homes already have a Synology NAS that is always on. SynBee turns it into t
 1. **Local control without the internet.** Devices, actions and automations keep working when the internet is down.
 2. **One place for all Zigbee devices.** Every device supported by Zigbee2MQTT is added, named, put in a room and controlled in one hub, whatever its brand. Every device, action and automation shows what it is related to, and nothing is deleted without saying what uses it.
 3. **Automations a casual user can build.** Rules read as "WHEN this happens, IF this is true, THEN do these steps", built by picking from lists. Each rule shows what it did and why.
-4. **One-tap actions.** Named actions switch several devices and light groups at once, from the web interface or from an automation. A light group holds lights, switches and plugs, and single channels of multi-channel switches.
+4. **One-tap actions.** Named actions switch several devices and light groups at once, from the web interface or from an automation. A light group holds lights, switches and plugs, and single channels of multi-channel switches; it offers everything its members can do, and each member does only what it can.
 5. **No vendor cloud, including Synology's.** Nothing depends on a device vendor, on Synology's remote access services, or on any other vendor service. SynBee makes no outside connections of its own.
 6. **Private by default.** SynBee answers only on the home network. The app can be used away from home only if the owner forwards its one port and allows it, for each phone; the web interface is never reachable from outside.
 7. **A native NAS app.** SynBee installs, starts, stops, updates and uninstalls from Package Center like any other app. Updates are never automatic.

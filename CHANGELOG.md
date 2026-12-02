@@ -2,6 +2,14 @@
 
 Package versions are `X.Y.Z-NNNN`: the release, and a build number that only goes up.
 
+## 1.2.0 (2 December 2026)
+
+- Light groups hold switches, plugs and single channels of multi-channel switches, shown as "device · channel"
+- A light group offers everything its members can do, and each member takes only its part: a brightness dims only the lights that dim, a colour leaves plain lights and relays alone
+- Wall switches that are Zigbee end devices, such as the Aqara H1 without neutral, now switch with their light group
+- Edit a light group's name and members in one place; a renamed group keeps working in actions, automations and rooms
+- Guides for installing from SynBee's Package Center source and for setting up the gateway, from a new SLZB to SynBee connected
+
 ## 1.1.1 (28 November 2026)
 
 - Automations and actions that use a check or a sensor group are listed under the rooms of the devices behind it and the room it's shown in, instead of "Not assigned"

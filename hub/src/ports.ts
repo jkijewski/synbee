@@ -16,6 +16,8 @@ export interface Z2mDevice {
   definition: { model: string; vendor: string; description: string; exposes: unknown[]; options: unknown[] } | null;
   model_id?: string;
   manufacturer?: string;
+  /** The device's Zigbee endpoints by number, with the name its definition gives each (l1, l2…) where it has one. */
+  endpoints?: Record<string, { name?: string }>;
 }
 
 /** A Zigbee group as Zigbee2MQTT describes it. */
@@ -82,6 +84,8 @@ export interface DeviceControl extends EventSource<DeviceEvents> {
 export interface GroupControl {
   connected(): boolean;
   groups(): Z2mGroup[];
+  /** The devices, to tell which channel of a multi-channel switch a member (device and endpoint) is. */
+  knownDevices(): Z2mDevice[];
   /** Properties a group can be set to. */
   groupProperties(group: number): ExposedProperty[];
   createGroup(display: string, members: Array<{ ieee: string; endpoint?: number }>): Promise<Z2mGroup>;

@@ -179,7 +179,9 @@ export class DeviceSources extends EventEmitter implements DeviceControl, GroupC
   }
 
   async removeGroupMember(group: number, ieee: string, endpoint?: number): Promise<void> {
-    const part = this.parts(group).find((p) => p.group.members.some((m) => m.ieee_address.toLowerCase() === ieee.toLowerCase()));
+    const part = this.parts(group).find((p) =>
+      p.group.members.some((m) => m.ieee_address.toLowerCase() === ieee.toLowerCase() && (endpoint === undefined || m.endpoint === endpoint)),
+    );
     if (!part) throw new CommandError('Not a member of this group', 404);
     await part.entry.source.removeGroupMember(part.group.id, ieee, endpoint);
   }

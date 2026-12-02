@@ -167,6 +167,8 @@ A **light group** switches several lights together, in one radio message, so the
 
 Use a light group wherever you want "all the living room lights": in actions, in automations, and from the group's own controls. You can add and remove lights later.
 
+A group can also hold switches and plugs, and single channels of a multi-channel switch, listed as "device · channel" (with your channel labels, such as "biurko komputerowe · LED"). When any member is a light, the group has the light's controls, and switches and channels follow its on and off; a group of switches and channels has On and Off only.
+
 ## 10. Actions: one tap for several devices
 
 An **action** is a named list of steps you run with one tap: "Movie time", "Good night", "Everything off". Each step sets a device or a light group: on or off, brightness, colour, and so on.

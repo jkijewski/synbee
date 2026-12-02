@@ -10,6 +10,7 @@ import { RuleDescriber } from './rule-describe.js';
 import { buttonTrigger, conditionHoldsFor, evaluateCondition, stateTrigger, timeTrigger } from './rule-match.js';
 import { DurationTimers } from './rule-durations.js';
 import { flattenExposes } from './exposes.js';
+import { memberIsOn } from './group-members.js';
 import { describeValue } from './features/describe.js';
 import { inUnit, temperatureUnit } from './units.js';
 import type { ActionIf } from './actions.js';
@@ -470,19 +471,13 @@ export class RuleEngine {
     return this.describer.describeStep(s);
   }
 
-  /** Whether each light of a light group is on, from the lights' reported on/off state (`state`, or `state_<endpoint>`). */
+  /** Whether each member of a light group is on, from its reported on/off: `state`, or a channel's `state_<channel>`. */
   private groupLights(id: number): Array<boolean | undefined> {
     const group = this.deps.groups?.list().find((g) => g.id === id);
     const { zigbee } = this.deps;
     if (!group || !zigbee) return [];
-    return group.members.map((m) => {
-      const state = zigbee.deviceState(m.ieee) ?? {};
-      const props = flattenExposes(zigbee.knownDevices().find((d) => d.ieee_address.toLowerCase() === m.ieee)?.definition?.exposes);
-      const key = m.endpoint !== undefined && `state_l${m.endpoint}` in state ? `state_l${m.endpoint}` : 'state';
-      const prop = props.find((p) => p.property === key);
-      const value = state[key];
-      return value === undefined ? undefined : value === (prop?.valueOn ?? 'ON');
-    });
+    const known = zigbee.knownDevices();
+    return group.members.map((m) => memberIsOn(known.find((d) => d.ieee_address.toLowerCase() === m.ieee), m.endpoint, zigbee.deviceState(m.ieee) ?? {}));
   }
 
   /** A timer step that ran out: does its step and records it as a run of the rule. */

@@ -166,12 +166,27 @@ export interface LightGroup {
   name: string;
   created: boolean;
   z2mName: string | null;
-  members: Array<{ ieee: string; endpoint?: number; name?: string }>;
+  /** A member is a whole device, or one channel of a multi-channel switch (its endpoint, `channel` and `channelName`). */
+  members: Array<{ ieee: string; endpoint?: number; name?: string; channel?: string; channelName?: string }>;
   plannedMembers: Array<{ ieee: string; name?: string }>;
   note: string;
   properties: Property[];
   /** What the group's lights show, e.g. "Off" or "2 of 3 on" (0008). */
   light?: string | null;
+}
+
+/** Something that can be put into a light group: a light, a switch or plug, or one channel of a multi-channel switch. */
+export interface GroupChoiceRow {
+  ieee: string;
+  /** For a channel: its Zigbee endpoint, Zigbee2MQTT's name of it and the name shown (the owner's label, else that name). */
+  endpoint?: number;
+  channel?: string;
+  channelName?: string;
+  kind: 'light' | 'switch';
+  name: string;
+  room: string | null;
+  icon: string;
+  status: 'pending' | 'joined';
 }
 
 export type Weekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;

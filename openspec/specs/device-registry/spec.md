@@ -207,6 +207,30 @@ The owner SHALL be able to add and remove a light group's members on its card. A
 - **WHEN** the owner adds two lights to a group and one of them is powered off
 - **THEN** the other is added, and the error names the one that is off
 
+### Requirement: Light group members
+A light group's members SHALL be lights, on/off switches and plugs, and single on/off channels of multi-channel switches. A channel SHALL be a member by its Zigbee endpoint, found from Zigbee2MQTT's endpoint names, and a channel without an endpoint of its own SHALL NOT be offered. A channel SHALL be shown as "<device> · <channel>", with the owner's channel label, else Zigbee2MQTT's channel name. Members SHALL be added, removed and matched by device and endpoint.
+
+#### Scenario: Group of a switch's channels
+- **GIVEN** the 3-channel switch "biurko komputerowe" with channels labelled spot, LED and regał
+- **WHEN** the owner makes a group of its three channels
+- **THEN** the group lists "biurko komputerowe · spot", "biurko komputerowe · LED" and "biurko komputerowe · regał"
+
+#### Scenario: Removing one channel
+- **WHEN** the owner removes "biurko komputerowe · LED" from that group
+- **THEN** only the LED channel leaves the group, and spot and regał stay
+
+### Requirement: Light group controls
+A group SHALL offer a light's controls (brightness, colour, white temperature) when any member is a light, and on/off only when all its members are switches and channels. Switches and channels SHALL follow the group's on/off, and a brightness, colour or white temperature SHALL switch them on, as it does lights. A group's look in words SHALL count each switch or channel as "On" or "Off" from its own on/off.
+
+#### Scenario: Switch channels only
+- **WHEN** the owner switches off the group of the three channels of "biurko komputerowe"
+- **THEN** the group offers only On and Off, and all three channels switch off
+
+#### Scenario: Lights and a relay together
+- **GIVEN** a group of two bulbs and one switch channel
+- **WHEN** the owner sets the group's brightness to 50 %
+- **THEN** the bulbs switch on at 50 %, and the switch channel switches on
+
 ### Requirement: A missed command is sent once more
 A command that isn't confirmed in time SHALL be sent once more, if that can't apply twice: a toggle SHALL be repeated as the value it was meant to reach, and relative changes SHALL NOT be repeated. If it still isn't confirmed, the command SHALL fail.
 

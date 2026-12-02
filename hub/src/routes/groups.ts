@@ -1,25 +1,19 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { GroupError } from '../groups.js';
 import { CommandError } from '../ports.js';
-import { flattenExposes } from '../exposes.js';
-import { isLight, lightSummary, summaryWords } from '../features/light-summary.js';
+import { groupChoices, groupWords, memberWords } from '../group-members.js';
 import { idParam, type RouteContext } from './context.js';
 
-// Light groups: create, plan, members and commands.
+// Light groups: create, plan, members and commands, and what can be a member.
 export function registerGroupRoutes(app: FastifyInstance, ctx: RouteContext): void {
-  const { groups, control } = ctx;
-  // What the group's lights show: "Off", the one look they share, or how many are on (0008).
-  const groupLight = (members: Array<{ ieee: string }>): string | null => {
-    if (!control || members.length === 0) return null;
-    const words = members.map((m) => {
-      const z = control.knownDevices().find((x) => x.ieee_address.toLowerCase() === m.ieee.toLowerCase());
-      const props = flattenExposes(z?.definition?.exposes);
-      return isLight(props) ? summaryWords(lightSummary(props, control.deviceState(m.ieee.toLowerCase()) ?? {}, control.lightMode(m.ieee))) : '';
-    });
-    if (words.some((w) => w === '')) return null;
-    if (words.every((w) => w === words[0])) return words[0]!;
-    const on = words.filter((w) => w !== 'Off').length;
-    return on === 0 ? 'Off' : `${on} of ${words.length} on`;
+  const { groups, control, devices, iconOf, labelsOf } = ctx;
+  // What the group's members show: "Off", the one look they share, or how many are on (0008).
+  const groupLight = (members: Array<{ ieee: string; endpoint?: number }>): string | null => {
+    if (!control) return null;
+    const known = control.knownDevices();
+    return groupWords(
+      members.map((m) => memberWords(known.find((x) => x.ieee_address.toLowerCase() === m.ieee), m.endpoint, control.deviceState(m.ieee) ?? {}, control.lightMode(m.ieee))),
+    );
   };
   const groupReply = async <T>(reply: FastifyReply, fn: () => T | Promise<T>) => {
     try {
@@ -30,6 +24,21 @@ export function registerGroupRoutes(app: FastifyInstance, ctx: RouteContext): vo
     }
   };
   app.get('/api/groups', async () => groups.list().map((g) => ({ ...g, light: groupLight(g.members) })));
+  // What can be put into a group: lights, switches and plugs, and each on/off channel of a multi-channel switch.
+  app.get('/api/groups/choices', async () => {
+    const known = control?.knownDevices() ?? [];
+    return devices.list().flatMap((d) => {
+      const labels = labelsOf(d.ieee);
+      return groupChoices(known.find((x) => x.ieee_address.toLowerCase() === d.ieee)).map((c) => ({
+        ...c,
+        name: d.name,
+        ...(c.channel ? { channelName: labels[c.channel] ?? c.channel } : {}),
+        room: d.room,
+        icon: iconOf(d.ieee).icon,
+        status: d.status,
+      }));
+    });
+  });
   app.post<{ Body: { name?: unknown; members?: unknown } }>('/api/groups', async (req, reply) => groupReply(reply, () => groups.create(req.body ?? {})));
   // Creates a planned group, such as one imported from Tuya, in Zigbee2MQTT once its devices have moved.
   app.post<{ Params: { id: string }; Body: { members?: unknown } }>('/api/groups/:id/create', async (req, reply) =>

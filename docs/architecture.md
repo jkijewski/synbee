@@ -57,6 +57,7 @@ The hub is a modular monolith ([0015](decisions/0015-modular-monolith.md)): one 
   - `exposes.ts`: reading Zigbee2MQTT's capability descriptions;
   - `buttons.ts`: remote button names;
   - `device-kinds.ts`: friendly names, fades, Tuya datapoint devices and safe retries ([0009](decisions/0009-device-commands.md));
+  - `group-members.ts`: what a light group can hold (lights, switches, single channels of multi-channel switches), its controls, and each member's on/off and look ([0009](decisions/0009-device-commands.md));
   - `device-icons.ts`, `rule-match.ts` and `sun.ts` (sunrise and sunset, computed locally).
 - **Watchers** (`device-watchers.ts`) record history and energy from device events, notify about alarms and a lost gateway, and run the hourly roll-up.
 - `test/architecture.test.ts` checks these rules on every test run.

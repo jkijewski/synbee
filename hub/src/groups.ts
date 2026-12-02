@@ -1,15 +1,21 @@
 import type { Db } from './db.js';
 import { Devices } from './devices.js';
 import type { ExposedProperty } from './exposes.js';
+import { memberChannel } from './group-members.js';
 import { CommandError, type GroupControl } from './ports.js';
 
-// Light groups: Zigbee2MQTT groups with a display name in the hub. A group imported from Tuya exists in the hub before
-// its bulbs have moved; it is created in Zigbee2MQTT once its members have joined.
+// Light groups: Zigbee2MQTT groups with a display name in the hub. A member is a light, a switch or plug, or one
+// on/off channel of a multi-channel switch (a device and its endpoint; group-members.ts). A group imported from Tuya
+// exists in the hub before its bulbs have moved; it is created in Zigbee2MQTT once its members have joined.
 
 export interface GroupMember {
   ieee: string;
   endpoint?: number;
   name?: string;
+  /** For one channel of a multi-channel switch: Zigbee2MQTT's name of it (l1, l2…)… */
+  channel?: string;
+  /** …and the name shown for it: the owner's label, else the channel's own name. */
+  channelName?: string;
 }
 
 export interface LightGroup {
@@ -69,7 +75,19 @@ export class LightGroups {
       note: string;
       planned_members: string;
     }>;
-    const names = new Devices(this.db).names();
+    const registry = new Devices(this.db);
+    const names = registry.names();
+    const known = this.zigbee?.groups().length ? this.zigbee.knownDevices() : [];
+    const member = (m: { ieee_address: string; endpoint: number }): GroupMember => {
+      const ieee = m.ieee_address.toLowerCase();
+      const channel = memberChannel(known.find((d) => d.ieee_address.toLowerCase() === ieee), m.endpoint);
+      return {
+        ieee,
+        endpoint: m.endpoint,
+        name: names.get(ieee),
+        ...(channel ? { channel, channelName: registry.label(ieee, channel) ?? channel } : {}),
+      };
+    };
     return rows.map((r) => {
       const z = r.z2m_id !== null ? this.zigbee?.groups().find((g) => g.id === r.z2m_id) : undefined;
       return {
@@ -77,7 +95,7 @@ export class LightGroups {
         name: r.name,
         created: Boolean(z),
         z2mName: z?.friendly_name ?? null,
-        members: (z?.members ?? []).map((m) => ({ ieee: m.ieee_address.toLowerCase(), endpoint: m.endpoint, name: names.get(m.ieee_address.toLowerCase()) })),
+        members: (z?.members ?? []).map(member),
         note: r.note,
         plannedMembers: (JSON.parse(r.planned_members) as string[]).map((ieee) => ({ ieee, name: names.get(ieee) })),
         properties: r.z2m_id !== null ? (this.zigbee?.groupProperties(r.z2m_id) ?? []) : [],
@@ -146,8 +164,15 @@ export class LightGroups {
     if (row.z2m_id === null || !this.zigbee) throw new GroupError('Create the group first', 409);
     const wanted = cleanMembers(raw);
     const current = this.zigbee.groups().find((g) => g.id === row.z2m_id)?.members ?? [];
-    const key = (ieee: string, ep?: number) => `${ieee.toLowerCase()}/${ep ?? 1}`;
-    const wantedKeys = new Set(wanted.map((m) => key(m.ieee, m.endpoint)));
+    const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+    // A member with an endpoint is that channel; one without is the whole device, whatever endpoint it joined with.
+    const kept = new Set<(typeof current)[number]>();
+    const toAdd: typeof wanted = [];
+    for (const w of wanted) {
+      const matches = current.filter((m) => same(m.ieee_address, w.ieee) && (w.endpoint === undefined || m.endpoint === w.endpoint));
+      if (matches.length) for (const m of matches) kept.add(m);
+      else if (!toAdd.some((a) => a.ieee === w.ieee && a.endpoint === w.endpoint)) toAdd.push(w);
+    }
     // Each change is a message to the device itself, which stores its groups; one that's off or out of range doesn't
     // answer. The others still change, and the error names the devices that didn't.
     const names = new Devices(this.db).names();
@@ -161,11 +186,8 @@ export class LightGroups {
     };
     const zigbee = this.zigbee;
     const groupId = row.z2m_id;
-    for (const m of current) {
-      if (!wantedKeys.has(key(m.ieee_address, m.endpoint))) await attempt(m.ieee_address, () => zigbee.removeGroupMember(groupId, m.ieee_address, m.endpoint));
-    }
-    const currentKeys = new Set(current.map((m) => key(m.ieee_address, m.endpoint)));
-    for (const m of wanted) if (!currentKeys.has(key(m.ieee, m.endpoint))) await attempt(m.ieee, () => zigbee.addGroupMember(groupId, m.ieee, m.endpoint));
+    for (const m of current) if (!kept.has(m)) await attempt(m.ieee_address, () => zigbee.removeGroupMember(groupId, m.ieee_address, m.endpoint));
+    for (const m of toAdd) await attempt(m.ieee, () => zigbee.addGroupMember(groupId, m.ieee, m.endpoint));
     if (failed.length) {
       throw new GroupError(`Not changed for ${failed.join('; ')}. The device has to be on and in range; try again when it is.`, 502);
     }

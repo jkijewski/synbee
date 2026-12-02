@@ -5,10 +5,11 @@ import type { Db } from './db.js';
 import { Devices } from './devices.js';
 import { normalisePress, type ButtonPress } from './buttons.js';
 import { flattenExposes, type ExposedProperty } from './exposes.js';
-import { checkValues, confirms, relativeKeys, TRANSITION, withLightOn } from './features/index.js';
+import { checkValues, confirms, LIGHT_LOOK, relativeKeys, TRANSITION, withLightOn } from './features/index.js';
 import type { LightMode } from './features/light-summary.js';
 import { fitLightValues, isTuyaDatapoint, lightMessages, repeatable, supportsFade, withoutFade, withoutUnsupportedFade, z2mFriendlyName } from './device-kinds.js';
 import { CommandError, type DeviceControl, type DeviceEvents, type GroupControl, type Z2mDevice, type Z2mGroup } from './ports.js';
+import { groupProperties, hasSwitchMembers, memberValues } from './group-members.js';
 
 export { CommandError, type Z2mDevice, type Z2mGroup } from './ports.js';
 
@@ -237,14 +238,10 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
     await this.request('group/remove', { id: String(group) });
   }
 
-  /** Properties a group can be set to: those its first recognised member offers. */
+  /** Properties a group can be set to: a light member's, else its first member's on/off (group-members.ts). */
   groupProperties(group: number): ExposedProperty[] {
     const g = this.groupList.find((x) => x.id === group);
-    for (const m of g?.members ?? []) {
-      const d = this.devices.get(m.ieee_address.toLowerCase());
-      if (d?.definition) return flattenExposes(d.definition.exposes);
-    }
-    return [];
+    return groupProperties((g?.members ?? []).map((m) => ({ device: this.devices.get(m.ieee_address.toLowerCase()), endpoint: m.endpoint })));
   }
 
   /**
@@ -258,22 +255,28 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
     if (g.members.length === 0) throw new CommandError('The group has no devices yet', 409);
     const problem = checkValues(this.groupProperties(group), values);
     if (problem) throw new CommandError(problem.replace('this can do', "this group's devices can do"), 400);
-    const members = g.members.map((m) => this.devices.get(m.ieee_address.toLowerCase())).filter((d): d is Z2mDevice => Boolean(d));
+    const resolved = g.members.flatMap((m) => {
+      const device = this.devices.get(m.ieee_address.toLowerCase());
+      return device ? [{ device, endpoint: m.endpoint }] : [];
+    });
+    const members = resolved.map((m) => m.device);
     // Tuya "datapoint" devices (TS0601, such as Skydance WZ5 LED controllers) can't take colour or brightness as a
     // Zigbee group broadcast, so each member gets the command itself. A fade goes only if every member supports one.
     if (members.some(isTuyaDatapoint)) {
       const failed: string[] = [];
-      // Like a broadcast, each member takes only what it can do: a white-only light in the group ignores a colour.
-      const own = (d: Z2mDevice) => {
+      // Like a broadcast, each member takes only what it can do: a white-only light in the group ignores a colour, and
+      // a switch channel takes only its own on/off (state_l2).
+      const own = (d: Z2mDevice, endpoint: number) => {
         const props = flattenExposes(d.definition?.exposes);
         const relative = relativeKeys(props);
-        return Object.fromEntries(Object.entries(values).filter(([k]) => k === TRANSITION || relative.has(k) || props.some((p) => p.property === k)));
+        const mine = memberValues(d, endpoint, values);
+        return Object.fromEntries(Object.entries(mine).filter(([k]) => k === TRANSITION || relative.has(k) || props.some((p) => p.property === k)));
       };
       // All lights at once, each with its own paced messages (lightMessages); a short stagger keeps their first
       // messages from leaving the coordinator at the same instant.
       await Promise.all(
-        members.map(async (d, i) => {
-          const mine = own(d);
+        resolved.map(async ({ device: d, endpoint }, i) => {
+          const mine = own(d, endpoint);
           if (Object.keys(mine).every((k) => k === TRANSITION)) return;
           await new Promise((r) => setTimeout(r, i * TUYA_MEMBER_STAGGER_MS));
           await this.command(d.ieee_address, mine).catch((err: Error) => {
@@ -288,6 +291,12 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
     const lit = withLightOn(this.groupProperties(group), values);
     const sent = members.every(supportsFade) ? lit : withoutFade(lit);
     await this.client.publishAsync(`${this.base}/${g.friendly_name}/set`, JSON.stringify(sent), { qos: 1 });
+    // Lights take a look switched on in one level command, which relays don't have: a plain "on" after it switches the
+    // group's switches and channels on too, and changes nothing for the lights, which are on by then.
+    const on = this.groupProperties(group).find((p) => p.property === 'state' && p.writable)?.valueOn ?? 'ON';
+    if (sent.state === on && Object.keys(sent).some((k) => LIGHT_LOOK.includes(k)) && hasSwitchMembers(resolved)) {
+      await this.client.publishAsync(`${this.base}/${g.friendly_name}/set`, JSON.stringify({ state: on }), { qos: 1 });
+    }
   }
 
   deviceState(ieee: string): Record<string, unknown> | undefined {

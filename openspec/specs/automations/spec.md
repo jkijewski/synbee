@@ -174,10 +174,15 @@ A step SHALL be able to start a timer that sets a device or a light group after 
 - **THEN** the light switches off 10 minutes after the second run, not the first
 
 ### Requirement: Light group status
-A condition SHALL be able to check a light group's status from its lights' reported on/off state: off when all its lights are off, partly when some are on and some off, on when all are on. Lights not heard from SHALL be left out, and a group with none heard from SHALL have no status.
+A condition SHALL be able to check a light group's status from its members' reported on/off state, a switch channel's from its own (`state_<channel>`): off when all its members are off, partly when some are on and some off, on when all are on. Members not heard from SHALL be left out, and a group with none heard from SHALL have no status.
 
 #### Scenario: Toggle a group
 - **GIVEN** a rule "single click: off if the bedroom group is on or partly on"
 - **WHEN** one of the three bedroom lights is on
 - **THEN** the group is partly on, and the rule switches the group off
+
+#### Scenario: Group of switch channels
+- **GIVEN** a group of the three channels of "biurko komputerowe"
+- **WHEN** only its first channel is on
+- **THEN** the group is partly on
 

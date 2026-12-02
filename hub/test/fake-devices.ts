@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import { normalisePress } from '../src/buttons.js';
 import { flattenExposes, type ExposedProperty } from '../src/exposes.js';
 import { checkValues } from '../src/features/index.js';
+import { groupProperties, memberValues } from '../src/group-members.js';
 import { CommandError, type DeviceControl, type DeviceEvents, type GroupControl, type Z2mDevice, type Z2mGroup } from '../src/ports.js';
 import { sampleBulbs, sampleDevices, sampleSensors } from '../src/sim/sample-devices.js';
 
@@ -101,9 +102,8 @@ export class FakeDevices extends EventEmitter implements DeviceControl, GroupCon
     return this.groupList;
   }
   groupProperties(group: number): ExposedProperty[] {
-    const m = this.groupList.find((g) => g.id === group)?.members[0];
-    const d = this.devices.find((x) => x.ieee_address === m?.ieee_address);
-    return d?.definition ? flattenExposes(d.definition.exposes) : [];
+    const g = this.groupList.find((x) => x.id === group);
+    return groupProperties((g?.members ?? []).map((m) => ({ device: this.devices.find((d) => d.ieee_address === m.ieee_address), endpoint: m.endpoint })));
   }
   async createGroup(display: string, members: Array<{ ieee: string; endpoint?: number }>): Promise<Z2mGroup> {
     const g = { id: this.groupList.length + 1, friendly_name: display, members: members.map((m) => ({ ieee_address: m.ieee, endpoint: m.endpoint ?? 1 })) };
@@ -113,9 +113,9 @@ export class FakeDevices extends EventEmitter implements DeviceControl, GroupCon
   async addGroupMember(group: number, ieee: string, endpoint = 1): Promise<void> {
     this.groupList.find((g) => g.id === group)?.members.push({ ieee_address: ieee, endpoint });
   }
-  async removeGroupMember(group: number, ieee: string): Promise<void> {
+  async removeGroupMember(group: number, ieee: string, endpoint?: number): Promise<void> {
     const g = this.groupList.find((x) => x.id === group);
-    if (g) g.members = g.members.filter((m) => m.ieee_address !== ieee);
+    if (g) g.members = g.members.filter((m) => !(m.ieee_address === ieee && (endpoint === undefined || m.endpoint === endpoint)));
   }
   async removeGroup(group: number): Promise<void> {
     this.groupList = this.groupList.filter((g) => g.id !== group);
@@ -123,7 +123,13 @@ export class FakeDevices extends EventEmitter implements DeviceControl, GroupCon
   async groupCommand(group: number, values: Record<string, unknown>): Promise<void> {
     const g = this.groupList.find((x) => x.id === group);
     if (!g) throw new CommandError('Unknown group', 404);
+    const problem = checkValues(this.groupProperties(group), values);
+    if (problem) throw new CommandError(problem, 400);
     this.commands.push({ target: group, values });
-    for (const m of g.members) await this.command(m.ieee_address, values);
+    // Each member takes the broadcast as the real devices do: a switch channel its own on/off.
+    for (const m of g.members) {
+      const mine = memberValues(this.devices.find((d) => d.ieee_address === m.ieee_address), m.endpoint, values);
+      if (Object.keys(mine).length) await this.command(m.ieee_address, mine);
+    }
   }
 }

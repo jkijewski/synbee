@@ -6,7 +6,8 @@ import { actionState, stepMatches, type ActionState, type StepMatch } from './fe
 import { describeDevice, describeValue, type Reading } from './features/describe.js';
 import { Devices } from './devices.js';
 import { TRANSITION } from './features/index.js';
-import { isLight, lightSummary, summaryWords } from './features/light-summary.js';
+import { isLight } from './features/light-summary.js';
+import { groupWords, memberValues, memberWords } from './group-members.js';
 import type { LightGroups } from './groups.js';
 import type { DeviceControl } from './ports.js';
 import type { Rooms } from './rooms.js';
@@ -83,18 +84,34 @@ export class DeviceViews {
       .map((x) => this.device(x.ieee));
   }
 
-  /** What a light group's lights show: "Off", the one look they share, or how many are on; null when unknown. */
+  /** What a light group's members show: "Off", the one look they share, or how many are on; null when unknown. */
   groupWords(groupId: number): string | null {
     const members = this.groups.get(groupId)?.members ?? [];
-    if (!this.control || members.length === 0) return null;
-    const words = members.map((m) => {
-      const props = this.propsOf(m.ieee);
-      return isLight(props) ? summaryWords(lightSummary(props, this.control!.deviceState(m.ieee) ?? {}, this.control!.lightMode(m.ieee))) : '';
-    });
-    if (words.some((w) => w === '')) return null;
-    if (words.every((w) => w === words[0])) return words[0]!;
-    const on = words.filter((w) => w !== 'Off').length;
-    return on === 0 ? 'Off' : `${on} of ${words.length} on`;
+    if (!this.control) return null;
+    const known = this.control.knownDevices();
+    return groupWords(
+      members.map((m) =>
+        memberWords(
+          known.find((d) => d.ieee_address.toLowerCase() === m.ieee),
+          m.endpoint,
+          this.control!.deviceState(m.ieee) ?? {},
+          this.control!.lightMode(m.ieee),
+        ),
+      ),
+    );
+  }
+
+  /** A group step's members, each with the values it takes from the step: a switch channel its own on/off. */
+  private groupTargets(groupId: number, values: Record<string, unknown>): Array<{ ieee: string; values: Record<string, unknown> }> {
+    const known = this.control?.knownDevices() ?? [];
+    return (this.groups.get(groupId)?.members ?? []).map((m) => ({
+      ieee: m.ieee,
+      values: memberValues(
+        known.find((d) => d.ieee_address.toLowerCase() === m.ieee),
+        m.endpoint,
+        values,
+      ),
+    }));
   }
 
   private matchDevice(ieee: string, values: Record<string, unknown>): StepMatch {
@@ -111,10 +128,11 @@ export class DeviceViews {
   private finalValues(action: Action): Map<string, Record<string, unknown>> | null {
     const out = new Map<string, Record<string, unknown>>();
     for (const s of action.steps) {
-      const ieees = s.kind === 'device' ? [s.device] : (this.groups.get(s.group)?.members ?? []).map((m) => m.ieee);
-      if (ieees.length === 0) return null;
-      for (const ieee of ieees) {
-        const values = { ...(out.get(ieee) ?? {}), ...s.values };
+      const targets = s.kind === 'device' ? [{ ieee: s.device, values: s.values }] : this.groupTargets(s.group, s.values);
+      if (targets.length === 0) return null;
+      for (const t of targets) {
+        const ieee = t.ieee;
+        const values = { ...(out.get(ieee) ?? {}), ...t.values };
         delete values[TRANSITION];
         out.set(ieee, values);
       }
@@ -142,12 +160,14 @@ export class DeviceViews {
       return String(value).toUpperCase() === String(prop?.valueOn ?? 'ON').toUpperCase();
     };
     for (const s of action.steps) {
-      const stateKeys = Object.keys(s.values).filter((k) => k === 'state' || k.startsWith('state_'));
-      const keys = stateKeys.length ? stateKeys : ['state'];
-      const ieees = s.kind === 'device' ? [s.device] : (this.groups.get(s.group)?.members ?? []).map((m) => m.ieee);
-      for (const ieee of ieees) for (const k of keys) {
-        const on = isOn(ieee, k);
-        if (on !== null) ons.push(on);
+      // A group's switch channel is looked at through its own on/off (state_l2).
+      const targets = s.kind === 'device' ? [{ ieee: s.device, values: s.values }] : this.groupTargets(s.group, { state: 'ON', ...s.values });
+      for (const t of targets) {
+        const stateKeys = Object.keys(t.values).filter((k) => k === 'state' || k.startsWith('state_'));
+        for (const k of stateKeys.length ? stateKeys : ['state']) {
+          const on = isOn(t.ieee, k);
+          if (on !== null) ons.push(on);
+        }
       }
     }
     if (ons.length === 0) return null;
@@ -208,7 +228,9 @@ export class DeviceViews {
     return action.steps.map((s) => {
       if (s.kind === 'device') return { kind: 'device' as const, device: this.device(s.device) };
       const g = this.groups.get(s.group);
-      return { kind: 'group' as const, name: g?.name ?? `Group ${s.group}`, summary: this.groupWords(s.group) ?? '', devices: (g?.members ?? []).map((m) => this.device(m.ieee)) };
+      // A switch with several channels in the group is listed once.
+      const ieees = [...new Set((g?.members ?? []).map((m) => m.ieee))];
+      return { kind: 'group' as const, name: g?.name ?? `Group ${s.group}`, summary: this.groupWords(s.group) ?? '', devices: ieees.map((ieee) => this.device(ieee)) };
     });
   }
 }

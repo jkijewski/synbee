@@ -51,7 +51,7 @@ const OWNERS: Record<string, string[]> = {
 };
 
 /** Pure modules: no storage, network, processes or adapters, so the web UI can share them. */
-const PURE = /^(features\/.*|exposes|buttons|device-icons|device-kinds|ports|rule-match|room-colors|sun)\.ts$/;
+const PURE = /^(features\/.*|exposes|buttons|device-icons|device-kinds|group-members|ports|rule-match|room-colors|sun)\.ts$/;
 /** Only the HTTP layer knows Fastify. */
 const HTTP = /^(server|app-server|routes\/.*)\.ts$/;
 /** Only the composition root, the HTTP layer and the gateway's own module use the Zigbee2MQTT bridge directly. */

@@ -10,6 +10,8 @@ export interface SimDevice {
   interview_completed: boolean;
   model_id?: string;
   manufacturer?: string;
+  /** Endpoints by number, with the names the definition gives them, as Zigbee2MQTT's device list has them. */
+  endpoints?: Record<string, { name?: string }>;
   definition: {
     model: string;
     vendor: string;
@@ -50,6 +52,7 @@ export const sampleDevices: SimDevice[] = [
     type: 'Router',
     supported: true,
     interview_completed: true,
+    endpoints: { '1': { name: 'l1' }, '2': { name: 'l2' }, '3': { name: 'l3' } },
     definition: {
       model: 'SIM-SWITCH-3CH',
       vendor: 'Simulated',

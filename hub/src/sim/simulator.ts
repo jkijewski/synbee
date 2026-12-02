@@ -133,7 +133,11 @@ export async function startSimulator(options: { port?: number; devices?: SimDevi
         const member = devices.find((d) => d.ieee_address === m.ieee_address);
         if (!member || offline.has(member.friendly_name)) continue;
         const current = state.get(member.friendly_name) ?? {};
-        applyCommand(current, command);
+        // A channel of a multi-channel switch takes the group's on/off as its own (state_l2), like Zigbee2MQTT.
+        const channel = member.endpoints?.[String(m.endpoint)]?.name;
+        const channelSwitch = channel && JSON.stringify(member.definition?.exposes ?? []).includes(`"state_${channel}"`);
+        if (channelSwitch && !('state' in command)) continue;
+        applyCommand(current, channelSwitch ? { [`state_${channel}`]: command.state } : command);
         state.set(member.friendly_name, current);
         void publish(`${BASE}/${member.friendly_name}`, current);
       }
@@ -210,7 +214,10 @@ export async function startSimulator(options: { port?: number; devices?: SimDevi
       const d = devices.find((x) => x.ieee_address === body.device || x.friendly_name === body.device);
       if (!g || !d) return respond({}, "Group or device doesn't exist");
       if (offline.has(d.friendly_name)) return respond({}, `Failed to ${command.endsWith('add') ? 'add' : 'remove'} from group (Delivery failed)`);
-      const endpoint = typeof body.endpoint === 'number' ? body.endpoint : 1;
+      // An endpoint by number or by the definition's name (l2), as Zigbee2MQTT takes it.
+      const named = Object.entries(d.endpoints ?? {}).find(([, e]) => e.name === body.endpoint)?.[0];
+      const endpoint = typeof body.endpoint === 'number' ? body.endpoint : named !== undefined ? Number(named) : 1;
+      if (typeof body.endpoint === 'string' && named === undefined) return respond({}, `Device '${d.friendly_name}' does not have endpoint '${body.endpoint}'`);
       g.members = g.members.filter((m) => !(m.ieee_address === d.ieee_address && m.endpoint === endpoint));
       if (command === 'group/members/add') g.members.push({ ieee_address: d.ieee_address, endpoint });
       publishGroups();

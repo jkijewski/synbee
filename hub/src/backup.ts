@@ -13,7 +13,8 @@ export const STALE_AFTER_DAYS = 3;
 export const DOWNLOAD_REMINDER_DAYS = 30;
 export const MIN_PASSPHRASE = 12;
 const MAGIC = Buffer.from('SYNBEE-BACKUP-1\n');
-const SCRYPT = { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
+/** The scrypt parameters of the container above; a file written with other parameters needs a new magic. */
+export const SCRYPT = { N: 1 << 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
 /** Files taken from Zigbee2MQTT's data folder. The configuration holds the network key that matches the backup. */
 export const BACKUP_FILES = ['coordinator_backup.json', 'database.db', 'configuration.yaml', 'state.json'];
 const MAX_ARCHIVE = 20 * 1024 * 1024;
@@ -39,18 +40,60 @@ export interface BackupStatus {
   warnings: string[];
 }
 
-function deriveKey(passphrase: string, salt: Buffer): Buffer {
+export function deriveKey(passphrase: string, salt: Buffer): Buffer {
   return crypto.scryptSync(passphrase.normalize('NFC'), salt, 32, SCRYPT);
 }
 
 /** AES-256-GCM with a key derived from the passphrase by scrypt. The passphrase is never stored. */
 export function encryptArchive(plain: Buffer, passphrase: string): Buffer {
   const salt = crypto.randomBytes(16);
+  return encryptWithKey(plain, deriveKey(passphrase, salt), salt);
+}
+
+/**
+ * The same container, from a key already derived from a passphrase with `salt` (0029). The file stores the salt, so
+ * it opens with the passphrase alone, by decryptArchive.
+ */
+export function encryptWithKey(plain: Buffer, key: Buffer, salt: Buffer): Buffer {
+  if (key.length !== 32 || salt.length !== 16) throw new Error('Bad backup key');
   const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', deriveKey(passphrase, salt), iv);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
   cipher.setAAD(MAGIC);
   const body = Buffer.concat([cipher.update(plain), cipher.final()]);
   return Buffer.concat([MAGIC, salt, iv, cipher.getAuthTag(), body]);
+}
+
+/** Zigbee2MQTT's backup files (BACKUP_FILES) that exist in its data folder. */
+export function readZigbeeFiles(dataDir: string): Record<string, Buffer> {
+  const files: Record<string, Buffer> = {};
+  for (const name of BACKUP_FILES) {
+    const file = path.join(dataDir, name);
+    if (fs.existsSync(file)) files[name] = fs.readFileSync(file);
+  }
+  return files;
+}
+
+/** The coordinator IEEE address in a coordinator_backup.json, or null; throws if the file is not JSON. */
+export function ieeeOfBackup(data: Buffer): string | null {
+  const backup = JSON.parse(data.toString('utf8')) as { coordinator_ieee?: unknown };
+  return typeof backup.coordinator_ieee === 'string' ? `0x${backup.coordinator_ieee.toLowerCase().replace(/^0x/, '')}` : null;
+}
+
+/**
+ * Stages Zigbee2MQTT files for the supervisor, which puts them in place of `dataDir` before Zigbee2MQTT next starts
+ * (applyPendingRestore). Only the known backup files are written, owner-only.
+ */
+export function stageZigbeeFiles(dataDir: string, files: Record<string, Buffer>): string[] {
+  const names = Object.keys(files).filter((n) => BACKUP_FILES.includes(n));
+  if (!names.includes('coordinator_backup.json')) throw new BackupError('The file holds no coordinator backup');
+  const staged = `${dataDir}.restore`;
+  const temp = `${staged}.tmp`;
+  fs.rmSync(temp, { recursive: true, force: true });
+  fs.mkdirSync(temp, { recursive: true, mode: 0o700 });
+  for (const name of names) fs.writeFileSync(path.join(temp, name), files[name]!, { mode: 0o600 });
+  fs.rmSync(staged, { recursive: true, force: true });
+  fs.renameSync(temp, staged);
+  return names;
 }
 
 export function decryptArchive(archive: Buffer, passphrase: string): Buffer {
@@ -134,11 +177,7 @@ export class CoordinatorBackup {
   /** The encrypted archive: Zigbee2MQTT's coordinator backup, device database, configuration and state. */
   download(passphrase: string): { filename: string; data: Buffer } {
     if (typeof passphrase !== 'string' || passphrase.length < MIN_PASSPHRASE) throw new BackupError(`Choose a passphrase of at least ${MIN_PASSPHRASE} characters`);
-    const files: Record<string, string> = {};
-    for (const name of BACKUP_FILES) {
-      const file = this.file(name);
-      if (file && fs.existsSync(file)) files[name] = fs.readFileSync(file).toString('base64');
-    }
+    const files = Object.fromEntries(Object.entries(this.z2mDataDir ? readZigbeeFiles(this.z2mDataDir) : {}).map(([n, d]) => [n, d.toString('base64')]));
     if (!files['coordinator_backup.json']) throw new BackupError('There is no coordinator backup to download yet', 409);
     const at = this.now();
     const plain = Buffer.from(JSON.stringify({ format: 'synbee-coordinator-backup', version: 1, createdAt: at.toISOString(), files }));
@@ -167,19 +206,11 @@ export class CoordinatorBackup {
     const decoded = Object.fromEntries(names.map((n) => [n, Buffer.from(String(content.files![n]), 'base64')]));
     let ieee: string | null = null;
     try {
-      const backup = JSON.parse(decoded['coordinator_backup.json']!.toString('utf8')) as { coordinator_ieee?: unknown };
-      ieee = typeof backup.coordinator_ieee === 'string' ? `0x${backup.coordinator_ieee.toLowerCase().replace(/^0x/, '')}` : null;
+      ieee = ieeeOfBackup(decoded['coordinator_backup.json']!);
     } catch {
       throw new BackupError('The coordinator backup in the file is damaged');
     }
-    const staged = `${this.z2mDataDir}.restore`;
-    const temp = `${staged}.tmp`;
-    fs.rmSync(temp, { recursive: true, force: true });
-    fs.mkdirSync(temp, { recursive: true, mode: 0o700 });
-    for (const [name, data] of Object.entries(decoded)) fs.writeFileSync(path.join(temp, name), data, { mode: 0o600 });
-    fs.rmSync(staged, { recursive: true, force: true });
-    fs.renameSync(temp, staged);
-    return { coordinatorIeee: ieee, files: names };
+    return { coordinatorIeee: ieee, files: stageZigbeeFiles(this.z2mDataDir, decoded) };
   }
 }
 

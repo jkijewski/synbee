@@ -17,7 +17,7 @@ SynBee turns a Synology NAS into a private Zigbee hub. It controls Zigbee switch
 - **App users:** members paired by QR code, each allowed every action, room and status tile until the owner takes something away; status tiles show devices, sensor groups and checks in each room.
 - **History and energy:** graphs per reading, and kWh per day for metered devices.
 - **Attention, notifications and alerts:** leaks, smoke, low batteries, offline devices and a lost gateway, in one list and an inbox, and alerts to your phone through Synology Chat, which app users you allow can pause.
-- **Gateway:** status, network map, encrypted backup download and restore, and a guided coordinator replacement without pairing devices again.
+- **Gateway:** status, network map, encrypted backup download and restore, a daily encrypted backup of the Zigbee network for Hyper Backup, and a guided coordinator replacement without pairing devices again.
 - **Import from Tuya (optional):** bring over names, rooms, groups, scenes and automations from a Tuya gateway.
 - **Private by design:** nothing leaves your network. SynBee makes no outside connections of its own, the web interface answers only on the home network, and secrets stay out of shared folders. (If you use the Android app away from home, you forward one port and allow each phone; the app's requests then travel over the internet to your NAS, encrypted with TLS to SynBee's own key.)
 

@@ -2,6 +2,13 @@
 
 Package versions are `X.Y.Z-NNNN`: the release, and a build number that only goes up.
 
+## Unreleased
+
+- NAS backups include the Zigbee network: once you set a backup passphrase on the Gateway page (NAS backup), SynBee writes `network-backup.synbee` into its shared folder every day, with every gateway's network and the gateway settings, encrypted. A Hyper Backup of the shared folder then brings back the whole hub without pairing devices again
+- The install and upgrade wizards can restore the Zigbee network from `network-backup.synbee`, next to restoring the database; the Gateway page can restore it on a running hub, and asks before replacing a connected gateway's network
+- The Gateway and Status pages say when NAS backups don't include the Zigbee network yet; a notification warns when writing the file has failed for more than two days
+- Upgrading: set the backup passphrase on the Gateway page, and keep it outside the NAS
+
 ## 1.2.1 (2 December 2026)
 
 Security fixes.

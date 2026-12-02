@@ -2,7 +2,7 @@
 // restarting each with backoff. In development, SIM=1 replaces the broker and Zigbee2MQTT with the simulator.
 // Writes a health file that the package's start-stop-status script reads. SIGUSR2 restarts Zigbee2MQTT with
 // the current coordinator address (the hub sends it after the "replace coordinator" step).
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -163,6 +163,21 @@ function configureZ2m() {
   for (const [network, svc] of z2mServices) if (!wanted.includes(network)) svc.enabled = false;
 }
 
+// The package wizard's "Restore the Zigbee network from network-backup.synbee" (0029): done before any Zigbee2MQTT
+// starts, so none runs on the network it replaces. The hub's own code does it; its output goes to this log.
+function restoreNetworkFromWizard() {
+  if (!fs.existsSync(path.join(secretsDir, 'restore-network'))) return;
+  const r = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', path.join(here, '..', 'dist', 'tools', 'restore-network.js')], {
+    env: commonEnv,
+    encoding: 'utf8',
+    timeout: 120000,
+  });
+  for (const line of `${r.stdout ?? ''}${r.stderr ?? ''}`.split('\n').filter((l) => l.trim())) log(`restore-network: ${line.slice(0, 300)}`);
+  if (r.status !== 0) log(`restore-network: exited with ${r.status ?? r.signal ?? r.error?.message}`);
+  // Never left behind, even if the restore could not run.
+  fs.rmSync(path.join(secretsDir, 'restore-network'), { force: true });
+}
+
 if (sim) {
   services.push({
     name: 'simulator',
@@ -174,6 +189,7 @@ if (sim) {
     log(`zigbee2mqtt data: ${migrateZ2mData(path.join(dataDir, 'zigbee2mqtt'), z2mData)}`);
     fs.mkdirSync(z2mData, { recursive: true, mode: 0o700 });
     fs.chmodSync(z2mData, 0o700);
+    restoreNetworkFromWizard();
     configureZ2m();
   } catch (err) {
     log(`zigbee2mqtt not started: ${err.message}`);

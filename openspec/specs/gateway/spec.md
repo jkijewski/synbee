@@ -41,6 +41,28 @@ The Gateway page SHALL offer adding devices, restarting the Zigbee connection, b
 - **WHEN** the owner restarts the Zigbee connection
 - **THEN** Zigbee2MQTT is restarted with the current settings, and the hub keeps running
 
+### Requirement: NAS backup passphrase
+The Gateway page SHALL let the owner set the passphrase for the Zigbee network backup in the shared folder, after entering the admin password, with at least 12 characters, saying that without the passphrase the file is useless and that it must be kept outside the NAS. It SHALL show when the file was last written and the last error. When writing has failed for more than two days, the hub SHALL send a warning notification, at most once a day.
+
+#### Scenario: Passphrase set
+- **WHEN** the owner sets a passphrase
+- **THEN** the hub writes `network-backup.synbee` at once and shows the time it was written
+
+#### Scenario: Writing keeps failing
+- **WHEN** the file could not be written for more than two days
+- **THEN** a warning notification says so
+
+### Requirement: Restoring the NAS backup on the Gateway page
+The Gateway page SHALL restore the Zigbee network backup, from the file in the data folder or one chosen on the computer, with the admin password and the passphrase. When a gateway on the hub already has a coordinator address or a network, the restore SHALL name those gateways and go ahead only after the owner confirms. It SHALL keep what it replaces in the private folder and restart the hub and every Zigbee2MQTT.
+
+#### Scenario: A gateway in use
+- **WHEN** the owner restores while gateway 1 is connected
+- **THEN** the page names gateway 1 and restores only after the owner confirms
+
+#### Scenario: Wrong passphrase
+- **WHEN** the passphrase is wrong
+- **THEN** nothing is changed and the page says the passphrase is wrong
+
 ### Requirement: Network map
 On request, the Gateway page SHALL draw the network from Zigbee2MQTT's network scan, with each device's link quality, and warn that the scan takes a while.
 

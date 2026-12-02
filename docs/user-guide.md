@@ -106,8 +106,10 @@ Here you see your Zigbee network: its address, firmware, radio channel and the n
 
 Do two things right after connecting:
 
-1. **Download a backup.** Under **Coordinator backup → Download a copy**, choose a passphrase (at least 12 characters), enter your admin password, tick that you understand the file holds your network's key, and download. Keep the file somewhere other than the NAS (a USB stick, your computer). If the NAS or the gateway ever breaks, this file brings your whole Zigbee network back, without pairing every device again.
+1. **Set the backup passphrase.** Under **NAS backup**, enter your admin password and a passphrase (at least 12 characters) twice, tick that you keep it outside the NAS, and save. From then on SynBee writes your Zigbee network, encrypted, into its shared folder every day, so a Hyper Backup of that folder brings your whole network back without pairing every device again. Keep the passphrase in a password manager or on paper: without it the backup is useless.
 2. **Make the gateway safe:** see [section 15](#15-keep-your-gateway-safe).
+
+You can also download one gateway's backup as a file, under **Coordinator backup → Download a copy**, to keep on your computer.
 
 > **Only one program may use the gateway.** If anything else was connected to it (Home Assistant, another Zigbee2MQTT), switch that off first.
 
@@ -362,9 +364,8 @@ If SynBee loses the connection to the gateway, the Gateway light turns red, and 
 
 ![The Status page](images/guide/status.png)
 
-- **Your data** (devices, rooms, actions, automations, history) is in the shared folder you chose. Back it up with DSM's **Hyper Backup** like any other folder.
-- **Your Zigbee network** (the gateway's backup, with its key) is not in that folder, on purpose. Download it from the Gateway page after setting up, and again after adding many devices.
-- **Updating SynBee:** Package Center lists a new version under **Installed → Available updates**. Download a gateway backup first, then choose **Update** next to SynBee. Everything is kept. Before changing anything, SynBee saves a copy of its database and of the Zigbee data; **Status → Upgrades and safety copies** lists them and explains how to go back.
+- **Your data** (devices, rooms, actions, automations, history) and **your Zigbee network** (encrypted with your backup passphrase, once you have set it on the Gateway page) are written into the shared folder you chose every day. Back it up with DSM's **Hyper Backup** like any other folder. To bring it back, see [Restoring from a backup](installation.md#restoring-from-a-backup).
+- **Updating SynBee:** Package Center lists a new version under **Installed → Available updates**. Check that the Gateway page's **NAS backup** was written recently, then choose **Update** next to SynBee. Everything is kept. Before changing anything, SynBee saves a copy of its database and of the Zigbee data; **Status → Upgrades and safety copies** lists them and explains how to go back.
 - **Location:** set your home's approximate location on the Status page, for sunrise and sunset automations.
 - **Units:** choose whether temperatures show in Celsius or Fahrenheit, in the app, its tiles and your notification texts.
 - **Logs:** if something misbehaves, the Status page shows the logs of SynBee and of the Zigbee radio, with keys and passwords hidden.

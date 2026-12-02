@@ -148,6 +148,35 @@
             "defaultValue": false
           }
         ]
+      },
+      {
+        "type": "multiselect",
+        "desc": "Only to bring back the Zigbee network from a backup: once you have set a backup passphrase on SynBee's Gateway page, SynBee writes network-backup.synbee into its data folder every day, encrypted with that passphrase. Restore it by putting it there (for example from Hyper Backup), ticking this and entering the passphrase. Every gateway then starts on the restored network, without pairing devices again; what it replaces is kept in the package's private folder.",
+        "subitems": [
+          {
+            "key": "wizard_restore_network",
+            "desc": "Restore the Zigbee network from network-backup.synbee",
+            "defaultValue": false
+          }
+        ]
+      },
+      {
+        "type": "password",
+        "desc": "The backup passphrase, only when restoring the Zigbee network.",
+        "subitems": [
+          {
+            "key": "wizard_network_passphrase",
+            "desc": "Backup passphrase",
+            "defaultValue": "",
+            "validator": {
+              "allowBlank": true,
+              "regex": {
+                "expr": "/^$|^.{12,}$/",
+                "errorText": "Use at least 12 characters, or leave empty."
+              }
+            }
+          }
+        ]
       }
     ]
   }

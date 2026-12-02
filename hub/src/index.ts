@@ -16,6 +16,7 @@ import { LightGroups } from './groups.js';
 import { Rules } from './rules.js';
 import { RuleEngine } from './rule-engine.js';
 import { CoordinatorBackup } from './backup.js';
+import { NetworkBackup } from './network-backup.js';
 import { Coordinator } from './coordinator.js';
 import { Gateway } from './gateway.js';
 import { APP_ACCESS_KEY, defaultAppAccess, HOME_NETWORKS_KEY, Settings } from './settings.js';
@@ -130,6 +131,30 @@ async function main(): Promise<void> {
   const alertPause = new AlertPause(db);
   const chat = new SynologyChat(config.secretsDir, undefined, () => alertPause.current());
   notifications.addChannel(chat);
+  // The Zigbee network in the NAS's backups (0029): an encrypted file next to hub-backup.db, once a passphrase is set.
+  const networkBackup = new NetworkBackup(
+    {
+      dataDir: config.dataDir,
+      secretsDir: config.secretsDir,
+      zigbeeDir: (id) => (z2mData ? `${z2mData}${networkSuffix(id)}` : null),
+      wizardCoordinator: process.env.HUB_COORDINATOR ?? '',
+      version: VERSION,
+    },
+    settings,
+    {
+      alert: (title, body) => void notifications.notify({ level: 'warning', title, body, dedupeKey: 'network-backup-failing' }),
+      // After a restore: every Zigbee2MQTT restarts on the restored data, and the hub restarts to read the restored gateways.
+      restart: () => {
+        if (process.env.HUB_SUPERVISED !== '1') return false;
+        setTimeout(() => {
+          restartZigbee2mqtt();
+          void shutdown('restore');
+        }, 1000).unref();
+        return true;
+      },
+    },
+  );
+  networkBackup.start();
   const gatewayWeb = new GatewayWebCheck(() => coordinator.address());
   const stopWatching = watchDevices(sources, { devices: new Devices(db), history, energy, notifications, gatewayWeb, gatewayName: (id) => networks.get(id)?.name ?? null });
   const sensorGroups = new SensorGroups(db, sources);
@@ -174,6 +199,7 @@ async function main(): Promise<void> {
     members,
     gatewayWeb,
     gatewayLogins: new GatewayLogins(config.secretsDir),
+    networkBackup,
     chat,
     alertPause,
     sensorGroups,
@@ -230,6 +256,7 @@ async function main(): Promise<void> {
   const shutdown = async (signal: string) => {
     console.log(`hub: ${signal} received, stopping`);
     engine.stop();
+    networkBackup.stop();
     stopWatching();
     await app.close();
     await appApi.close();

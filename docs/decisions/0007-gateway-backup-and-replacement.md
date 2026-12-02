@@ -32,5 +32,5 @@ The owner thinks of the coordinator as "the gateway". If it fails, or the NAS is
 
 ## Consequences
 
-- Without a downloaded copy, losing the NAS loses the network.
+- Without a downloaded copy or the NAS backup of the network ([0029](0029-nas-backups-include-the-zigbee-network.md)) and its passphrase, losing the NAS loses the network.
 - Replacement needs a coordinator of the same chip family.

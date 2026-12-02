@@ -54,6 +54,8 @@ Many homes already have a Synology NAS that is always on. SynBee turns it into t
 
 **Using the app.** On the App users page, add a member and choose "Pair a phone". Scan the QR code in the app, at home or away. The member can use everything that exists until the owner takes something away; actions and rooms added later stay hidden from them until the owner allows them, unless the owner sets "New actions and rooms" to "allowed".
 
+**Recovering a lost NAS.** Restore SynBee's shared folder with Hyper Backup, install SynBee, and tick both restore options in the wizard with the backup passphrase: devices, rooms, automations and the Zigbee network come back, and devices carry on without pairing again (see [installation](installation.md#restoring-from-a-backup)).
+
 **Recovering from a failed coordinator.** Disconnect the old unit, connect a new one of the same kind, and run "Replace the gateway" on the Gateway page (see [setting up the gateway](gateway-setup.md#taking-over-an-existing-network-restore-the-backup)). The network is restored from the backup, and devices carry on without pairing again.
 
 ## Scope
@@ -62,7 +64,7 @@ Included:
 - the DSM package, for Intel and AMD models (a 64-bit ARM package is built, untested on hardware);
 - the hub with its web interface: devices, rooms, light groups, actions and automations;
 - history, energy totals and notifications;
-- gateways: several networks, backup, replacement and security hardening;
+- gateways: several networks, backup (also as an encrypted daily file for the NAS's own backups), replacement and security hardening;
 - the optional Tuya import;
 - app users, and the Android app at home and away from home.
 

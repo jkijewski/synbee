@@ -6,6 +6,7 @@
 set -eu
 . "$(dirname "$0")/common.sh"
 check_admin_password optional || exit 1
+check_network_restore || exit 1
 # A restored database has no admin password, so restoring needs a new one.
 if [ "${wizard_restore_database:-}" = "true" ] && [ -z "${wizard_admin_password:-}" ]; then
     log_err "Enter a new admin password to restore the database."

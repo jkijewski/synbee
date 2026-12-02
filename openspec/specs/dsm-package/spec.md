@@ -158,11 +158,11 @@ The package MUST NOT contain passwords, keys or tokens, and all its services SHA
 - **THEN** none of them runs as root
 
 ### Requirement: No secrets in the shared folder
-The package MUST NOT write any secret, password hash, session or token, or any file containing the Zigbee network key, to the shared data folder. The hub database and its upgrade copies, the TLS key, the MQTT credentials and Zigbee2MQTT's whole data folder SHALL live in the package's private folder.
+The package MUST NOT write any secret, password hash, session or token, or any file containing the Zigbee network key, to the shared data folder, except the Zigbee network backup encrypted with the owner's passphrase (`network-backup.synbee`). The hub database and its upgrade copies, the TLS key, the MQTT credentials and Zigbee2MQTT's whole data folder SHALL live in the package's private folder.
 
 #### Scenario: Browsing the share
 - **WHEN** a DSM user with access to the shared folder browses it in File Station after setup, pairing and an update
-- **THEN** no key, no password hash, no Zigbee2MQTT configuration and no coordinator backup is found
+- **THEN** no key, no password hash, no Zigbee2MQTT configuration and no unencrypted coordinator backup is found
 
 ### Requirement: Database copy in the share
 The hub SHALL write a daily copy of its database into the shared data folder (`hub-backup.db`) without the password hash, sessions, pairing codes and phone tokens. The install and upgrade wizards SHALL offer to restore from it, with a new admin password, keeping the replaced database in the private folder.
@@ -170,6 +170,36 @@ The hub SHALL write a daily copy of its database into the shared data folder (`h
 #### Scenario: Restoring from a backup of the share
 - **WHEN** the owner puts a `hub-backup.db` from a backup in the data folder and installs SynBee with "Restore the database from hub-backup.db" and a new admin password
 - **THEN** the hub starts with that copy's devices, rooms, actions and rules, keeps the database it replaced in the private folder, and phones must be paired again
+
+### Requirement: Zigbee network backup in the share
+Once the owner has set a backup passphrase, the hub SHALL write `network-backup.synbee` into the shared data folder after start and once a day, under a temporary name renamed into place. It SHALL hold each gateway's Zigbee2MQTT files and the gateway settings, never the TLS key, the MQTT password, the admin password or sessions. Without a passphrase no file SHALL be written.
+
+#### Scenario: Daily file
+- **GIVEN** a backup passphrase is set
+- **WHEN** the hub has run for a day
+- **THEN** the data folder holds a fresh `network-backup.synbee` that opens with the passphrase and holds no TLS key, MQTT password or admin password
+
+#### Scenario: No passphrase
+- **WHEN** no backup passphrase is set
+- **THEN** no `network-backup.synbee` is written, and the Gateway and Status pages say that NAS backups don't include the Zigbee network yet
+
+### Requirement: Network backup encryption
+The Zigbee network backup SHALL be encrypted with AES-256-GCM under a key derived from the passphrase by scrypt. The hub SHALL store only the derived key, its salt and the scrypt parameters, owner-only in the private folder, never the passphrase, so that the file opens with the passphrase alone.
+
+#### Scenario: Opening a copy elsewhere
+- **WHEN** the owner has only a copy of `network-backup.synbee` and the passphrase
+- **THEN** SynBee on another NAS restores it, and a wrong passphrase is rejected without changing anything
+
+### Requirement: Restoring the Zigbee network in the wizard
+The install and upgrade wizards SHALL offer "Restore the Zigbee network from network-backup.synbee" with the passphrase. The passphrase SHALL reach the package only through an owner-only file in the private folder, deleted once read, and SHALL NOT appear in any log. The restore SHALL run before any Zigbee2MQTT starts, keep what it replaces in the private folder, make the passphrase the NAS backup passphrase, and report its outcome on the Gateway page.
+
+#### Scenario: New NAS from Hyper Backup
+- **WHEN** the owner restores the SynBee shared folder with Hyper Backup and installs SynBee with both restore options ticked, a new admin password and the backup passphrase
+- **THEN** the hub starts with its devices, rooms and automations, every gateway's Zigbee2MQTT starts on the restored network, and no device has to be paired again
+
+#### Scenario: Wrong passphrase
+- **WHEN** the passphrase in the wizard is wrong
+- **THEN** nothing is restored, the passphrase file is deleted, and the Gateway page says the restore failed
 
 ### Requirement: Safety copies around upgrades
 Before migrating a database that has data, the hub SHALL copy it next to itself in the private folder (`hub.db.before-v<version>-<time>`), and the package SHALL copy each gateway's Zigbee2MQTT data into the private folder before every upgrade; the last 3 copies of each SHALL be kept. Migrations SHALL run in order, each all or nothing, and be logged. The Status page SHALL show the database version, the recent upgrades, the copies (downloadable without secrets) and how to go back.

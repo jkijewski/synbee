@@ -121,9 +121,9 @@ What comes next depends on whether this gateway starts a new Zigbee network or t
 
 On the first connection, SynBee creates a new Zigbee network on the gateway, on channel 25 (a second gateway gets channel 20). Then:
 
-1. **Download a backup right away:** **Administration → Gateway → Backup**. Choose a passphrase and keep the file off the NAS. It holds your network's key; with it, a broken gateway or NAS can be replaced without pairing again.
+1. **Set the backup passphrase right away:** **Administration → Gateway → NAS backup**. SynBee then writes your network, encrypted, into its shared folder every day, for Hyper Backup. Keep the passphrase off the NAS; with it, a broken gateway or NAS can be replaced without pairing again. You can also download the backup as a file under **Coordinator backup**.
 2. **Pair devices:** **Administration → Add devices**, then put each device in pairing mode. Start with mains-powered devices near the gateway. See [Add devices](user-guide.md#6-add-devices).
-3. Download the backup again after adding many devices.
+3. After adding many devices, check that the NAS backup was written (it is, every day), or download the backup again.
 
 ### Taking over an existing network: restore the backup
 
@@ -134,7 +134,7 @@ A new gateway can take the place of one that failed, without pairing devices aga
 3. On **Administration → Gateway**, under **Replace the gateway**, enter the new address (`ip-assigned-to-device:6638`) or find it on the network, tick that the old gateway is disconnected and that the new one has the same chip family, and choose **Use the new gateway**.
 4. SynBee restarts Zigbee2MQTT on the new gateway, which writes your network onto the new radio from the backup kept on the NAS. The page shows whether the network's coordinator address carried over. Devices carry on; mains-powered ones may take a few minutes to find the new gateway. A device that stops reporting can be set up again from its page, without pairing.
 
-**On a new or reinstalled NAS,** the backup on the NAS is gone, so use your downloaded one: enter the new gateway's address on the Gateway page first (the restore section appears once an address is set), then, under **Replace the gateway → Restore a downloaded backup**, choose the file, enter its passphrase and your admin password, and restore. SynBee puts the network data in place and restarts Zigbee2MQTT, which writes your network onto the radio.
+**On a new or reinstalled NAS,** restore SynBee's shared folder from Hyper Backup and tick **Restore the Zigbee network from network-backup.synbee** in the install wizard ([Restoring from a backup](installation.md#restoring-from-a-backup)). Without a NAS backup, use your downloaded one: enter the new gateway's address on the Gateway page first (the restore section appears once an address is set), then, under **Replace the gateway → Restore a downloaded backup**, choose the file, enter its passphrase and your admin password, and restore. SynBee puts the network data in place and restarts Zigbee2MQTT, which writes your network onto the radio.
 
 ## Later
 

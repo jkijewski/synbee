@@ -22,6 +22,7 @@ import type { Notifications } from '../notifications.js';
 import type { ZigbeeBridge } from '../adapters/zigbee2mqtt/bridge.js';
 import type { DeviceControl, GroupControl } from '../ports.js';
 import type { CoordinatorBackup } from '../backup.js';
+import type { NetworkBackup } from '../network-backup.js';
 import type { Coordinator } from '../coordinator.js';
 import type { discoverCoordinators, Gateway } from '../gateway.js';
 import type { HomeNetwork } from '../network.js';
@@ -87,6 +88,8 @@ export interface InternalServerDeps {
   gatewayWeb?: GatewayWebCheck;
   /** The owner's logins to the gateways' own web pages, for setting their protections (0007, option B). */
   gatewayLogins?: GatewayLogins;
+  /** The Zigbee network's encrypted file in the shared folder, for the NAS's backups (0029). */
+  networkBackup?: NetworkBackup;
   /** Alerts out of the hub through a Synology Chat incoming webhook. */
   chat?: SynologyChat;
   sensorGroups?: SensorGroups;

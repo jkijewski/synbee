@@ -67,15 +67,20 @@ Run the package's upgrade wizard (install the same or a newer package again) and
 
 ## Backups and restoring
 
-SynBee keeps its database, with the admin password and the phones' keys, in the package's own folder, which no shared folder can reach. Every day it also writes `hub-backup.db` into its data folder (the `synbee` folder in the shared folder you chose): a copy of the devices, rooms, actions, automations and history, without the password or the phones' keys. Back up that shared folder with Hyper Backup or snapshots, like any other.
+SynBee keeps its database, with the admin password and the phones' keys, and the Zigbee network, with its key, in the package's own folder, which no shared folder can reach. Every day it writes two files into its data folder (the `synbee` folder in the shared folder you chose):
+
+- `hub-backup.db`: a copy of the devices, rooms, actions, automations and history, without the password or the phones' keys;
+- `network-backup.synbee`: every gateway's Zigbee network (its key, the coordinator backup and Zigbee2MQTT's device list) and the gateway settings (addresses, adapter settings, gateway logins, the Synology Chat webhook), encrypted with a passphrase you choose. It is written only once you have set that passphrase: on the **Gateway** page, under **NAS backup**. Until then the Gateway and Status pages remind you.
+
+Back up that shared folder with Hyper Backup or snapshots, like any other. Keep the backup passphrase outside the NAS, for example in a password manager: SynBee keeps only a key made from it, and without the passphrase `network-backup.synbee` is useless. The TLS certificate, the MQTT password and the admin password are not in either file; SynBee creates them again.
 
 ### Restoring from a backup
 
-1. Put the `hub-backup.db` you want back into the `synbee` folder of SynBee's shared folder, for example with Hyper Backup's restore or File Station.
-2. In Package Center, install the SynBee package again (the same or a newer version). In the wizard's **Admin password** step, enter a new admin password and tick **Restore the database from hub-backup.db**.
-3. SynBee starts with the restored data. The database it replaced is kept in the package's folder. Pair the phones again on the **App users** page.
+1. Put the `hub-backup.db` and `network-backup.synbee` you want back into the `synbee` folder of SynBee's shared folder, for example with Hyper Backup's restore or File Station.
+2. In Package Center, install the SynBee package again (the same or a newer version). In the wizard's **Admin password** step, enter a new admin password, tick **Restore the database from hub-backup.db**, tick **Restore the Zigbee network from network-backup.synbee** and enter the backup passphrase.
+3. SynBee puts the Zigbee network back before any gateway connects, then starts with the restored data; the Gateway page shows whether the network restore worked. Devices carry on without pairing again. What it replaced is kept in the package's folder. Pair the phones again on the **App users** page.
 
-The Zigbee network itself (its key and the devices' pairings) is not in this copy; it is restored from the coordinator backup on the Gateway page ([setting up the gateway](gateway-setup.md#taking-over-an-existing-network-restore-the-backup)).
+Either restore works on its own. The Gateway page's **NAS backup** section can also restore `network-backup.synbee` on a running hub, from the data folder or a copy on your computer; if a gateway is already connected, it asks before replacing its network. A single gateway's network can also be restored from a downloaded coordinator backup ([setting up the gateway](gateway-setup.md#taking-over-an-existing-network-restore-the-backup)).
 
 ## Uninstalling
 

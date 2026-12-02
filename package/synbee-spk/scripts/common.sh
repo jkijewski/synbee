@@ -69,7 +69,15 @@ check_admin_password() {
     return 0
 }
 
-# Hands the wizard's password and restore choice to the hub, through files in the private secrets folder that only the
+# The network backup's passphrase, when the wizard asks to restore the Zigbee network (0029).
+check_network_restore() {
+    [ "${wizard_restore_network:-}" = "true" ] || return 0
+    pp="${wizard_network_passphrase:-}"
+    [ "${#pp}" -ge 12 ] || { log_err "Enter the backup passphrase (at least 12 characters) to restore the Zigbee network."; return 1; }
+    return 0
+}
+
+# Hands the wizard's password and restore choices to the hub, through files in the private secrets folder that only the
 # package user can read. The hub hashes the password at its next start and deletes the file. Never echoed or logged.
 pass_wizard_choices() {
     mkdir -m 700 -p -- "$PKGVAR/secrets"
@@ -83,4 +91,9 @@ pass_wizard_choices() {
             echo "The hub's database will be restored from hub-backup.db at the next start."
             ;;
     esac
+    # The passphrase for network-backup.synbee: read and deleted at the next start, before any Zigbee2MQTT runs.
+    if [ "${wizard_restore_network:-}" = "true" ] && [ -n "${wizard_network_passphrase:-}" ]; then
+        (umask 077 && printf '%s' "$wizard_network_passphrase" > "$PKGVAR/secrets/restore-network")
+        echo "The Zigbee network will be restored from network-backup.synbee at the next start."
+    fi
 }

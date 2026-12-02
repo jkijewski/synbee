@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, onGateway, type GatewaySummary } from './api';
 import { useHashId } from './Related';
 import { BackupPanel, ReplacePanel } from './Status';
+import { NasBackupPanel } from './NasBackup';
 import { ItemLink } from './Related';
 import { Icon } from './Icons';
 
@@ -478,6 +479,7 @@ export function GatewayPage() {
       <NetworkMap key={`map-${network}`} network={network} />
       {s?.settings && <SettingsPanel key={`settings-${network}`} settings={s.settings} onSaved={load} network={network} />}
       <div id="gateway-backup">
+        <NasBackupPanel onRestored={load} />
         <BackupPanel key={`backup-${network}`} status={s?.backup ?? null} onChange={load} network={network} />
       </div>
       {s?.address ? <ReplacePanel key={`replace-${network}`} state={coordinator} onChange={load} network={network} /> : null}

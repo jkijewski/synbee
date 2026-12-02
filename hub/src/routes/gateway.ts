@@ -240,6 +240,47 @@ export function registerGatewayRoutes(app: FastifyInstance, ctx: RouteContext): 
       return { ok: true, ...staged, restarting: n.coordinator.restart() };
     }),
   );
+  // The Zigbee network in the NAS's backups (0029): the passphrase, the daily file's state, and restoring it.
+  const nasBackup = () => {
+    if (!deps.networkBackup) throw new BackupError('No NAS backup on this hub', 404);
+    return deps.networkBackup;
+  };
+  app.get('/api/network-backup', async (_req, reply) => backupReply(reply, () => nasBackup().status()));
+  app.put<{ Body: { password?: unknown; passphrase?: unknown; understood?: unknown } }>('/api/network-backup/passphrase', async (req, reply) =>
+    backupReply(reply, () => {
+      const nb = nasBackup();
+      if (req.body?.understood !== true) throw new BackupError('Confirm that you keep the passphrase outside the NAS');
+      auth.confirmPassword(typeof req.body?.password === 'string' ? req.body.password : '', req.socket.remoteAddress ?? '');
+      const status = nb.setPassphrase(req.body?.passphrase);
+      console.log(`hub: NAS backup passphrase set from ${req.socket.remoteAddress ?? 'unknown'}`);
+      return status;
+    }),
+  );
+  app.post('/api/network-backup/write', async (_req, reply) =>
+    backupReply(reply, () => {
+      const nb = nasBackup();
+      nb.write();
+      return nb.status();
+    }),
+  );
+  // From the file in the share, or one chosen on the computer (archive, base64). Gateways in use need confirmOverwrite.
+  app.post<{ Body: { archive?: unknown; passphrase?: unknown; password?: unknown; confirmOverwrite?: unknown } }>(
+    '/api/network-backup/restore',
+    { bodyLimit: 140 * 1024 * 1024 },
+    async (req, reply) =>
+      backupReply(reply, () => {
+        const nb = nasBackup();
+        auth.confirmPassword(typeof req.body?.password === 'string' ? req.body.password : '', req.socket.remoteAddress ?? '');
+        const archive = typeof req.body?.archive === 'string' ? Buffer.from(req.body.archive, 'base64') : nb.shareFile();
+        const shown = nb.preview(archive, req.body?.passphrase);
+        if (shown.inUse.length && req.body?.confirmOverwrite !== true) {
+          return reply.code(409).send({ error: `Restoring replaces the network of ${shown.inUse.map((g) => g.name).join(', ')}`, needsConfirmation: true, ...shown });
+        }
+        const r = nb.restore(archive, req.body?.passphrase, true);
+        console.log(`hub: Zigbee network restored from a NAS backup of ${r.createdAt} (gateways ${r.restored.join(', ') || 'none'})`);
+        return { ok: true, ...r };
+      }),
+  );
   // The Gateway page: the coordinator's status, settings, network map and finding it on the network (0007).
   const gatewayReply = async <T>(reply: FastifyReply, fn: () => T | Promise<T>) => {
     try {
@@ -361,6 +402,8 @@ export function registerGatewayRoutes(app: FastifyInstance, ctx: RouteContext): 
         info: first?.zigbee?.bridgeInfo() ?? null,
       },
       // For the header's gateway light: every gateway's link, through Zigbee2MQTT. Online only when all are.
+      // Whether the NAS's backups include the Zigbee network (0029).
+      networkBackup: deps.networkBackup ? (({ passphraseSet, writtenAt, warnings }) => ({ passphraseSet, writtenAt, warnings }))(deps.networkBackup.status()) : null,
       gateway: {
         online: all.length > 0 && all.every((n) => n.zigbee?.gatewayOnline() === true),
         address: first?.coordinator?.address() ?? null,

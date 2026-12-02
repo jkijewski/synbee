@@ -46,7 +46,7 @@ The hub is a modular monolith ([0015](decisions/0015-modular-monolith.md)): one 
 | Settings | `settings.ts` | `settings` |
 | Admin sign-in | `auth.ts` | `users`, `sessions` |
 | App members and phones | `members.ts`, `tls.ts` | `members`, `member_revoked_actions`, `member_revoked_rooms`, `member_hidden_tiles`, `member_phones`, `member_pairing_codes` |
-| Gateways | `networks.ts`, `gateway.ts`, `coordinator.ts`, `backup.ts`, `gateway-web.ts` | files in the private folder, per gateway |
+| Gateways | `networks.ts`, `gateway.ts`, `coordinator.ts`, `backup.ts`, `network-backup.ts`, `gateway-web.ts` | files in the private folder, per gateway; the encrypted network backup in the share |
 | Tuya import | `tuya-import.ts`, `tuya-export.ts` | (writes through the owners) |
 | Related items | `related.ts` | (read model) |
 
@@ -71,14 +71,14 @@ React, served by the hub from `hub/dist-web`, one page per area in `hub/web/src/
 
 | What | Where | Why |
 | --- | --- | --- |
-| Room photos, and `hub-backup.db`: a daily copy of the database without the password hash, sessions, pairing codes and phone tokens | `synbee` folder in the shared folder chosen at install | Backed up with DSM's tools; no secrets |
+| Room photos, `hub-backup.db` (a daily copy of the database without the password hash, sessions, pairing codes and phone tokens) and `network-backup.synbee` (the Zigbee network and gateway settings, encrypted with the owner's passphrase) | `synbee` folder in the shared folder chosen at install | Backed up with DSM's tools; no unencrypted secrets |
 | Hub database (`hub.db`): devices, rooms, actions, rules, history, and the admin password hash, sessions and phone token hashes | Package's private folder (`/var/packages/synbee/var/hub`) | Accounts not readable or changeable through a share |
 | TLS key of both listeners, MQTT password, coordinator address, gateway web logins, the Synology Chat webhook | Package's private folder (`/var/packages/synbee/var/secrets`) | Not readable through a share |
 | Safety copies before upgrades: `hub.db.before-v…` next to the database, Zigbee2MQTT data in `…/var/snapshots` | Last 3 of each; the database copies downloadable without secrets on the Status page | A way back from a bad upgrade |
 | Zigbee2MQTT data: configuration with the network key, coordinator backup, device database | Package's private folder (`…/var/zigbee2mqtt`) | Every copy of the network key stays private |
 | Logs | Package's private folder (`…/var/logs`), shown in the Status page with key lines hidden | |
 
-See [0006](decisions/0006-data-and-secrets.md) and [0007](decisions/0007-gateway-backup-and-replacement.md).
+See [0006](decisions/0006-data-and-secrets.md), [0007](decisions/0007-gateway-backup-and-replacement.md) and [0029](decisions/0029-nas-backups-include-the-zigbee-network.md).
 
 ## Security model
 

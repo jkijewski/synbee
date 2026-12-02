@@ -4,6 +4,7 @@ import { HomeNetworkSettings } from './HomeNetworkSettings';
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError, onGateway } from './api';
 import { useApi } from './useApi';
+import { NasBackupWarning } from './NasBackup';
 
 // Hub status, the coordinator backup (0007) and the guided coordinator replacement.
 
@@ -17,6 +18,7 @@ interface Database {
 interface Status {
   version: string;
   database?: Database;
+  networkBackup?: { passphraseSet: boolean; writtenAt: string | null; warnings: string[] } | null;
   zigbee2mqtt: {
     bundled: string | null;
     connected: boolean;
@@ -93,6 +95,7 @@ export function StatusPage() {
           </table>
         )}
       </div>
+      <NasBackupWarning status={status?.networkBackup} />
       <p className="card card-body mb-3 muted">
         The coordinator, its backup, the network map and replacing it are on the <a href="#gateway">Gateway</a> page.
       </p>

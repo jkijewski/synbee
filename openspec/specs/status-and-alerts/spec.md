@@ -16,12 +16,19 @@ The owner SHALL be able to create named sensor groups of 1 to 50 yes/no sensor r
 - **THEN** it is refused, saying that it isn't a yes/no reading
 
 ### Requirement: Sensor group state in words
-A sensor group's state SHALL be none, some or all of its sensors active, or unknown when no sensor has reported. In words: one sensor SHALL read as its state alone ("Closed"); several SHALL read "All closed", "All 3 open", or "2 of 5 open: Kitchen, Hall", using the owner's words when set, else the kind's ("open" / "closed", "wet" / "dry", "motion" / "clear", "unlocked" / "locked", "on" / "off"). Sensors that don't report SHALL be counted and named ("· 1 not reporting"). An active state SHALL have its kind's level: a warning for open and unlocked, an alarm for a leak or smoke, info for motion.
+A sensor group's state SHALL be none, some or all of its sensors active, or unknown when no sensor has reported. In words: one sensor SHALL read as its state alone ("Closed"); several SHALL read "All closed", "All 3 open", or "2 of 5 open: Kitchen, Hall", using the owner's words when set, else the kind's ("open" / "closed", "wet" / "dry", "motion" / "clear", "unlocked" / "locked", "on" / "off"). Sensors that don't report SHALL be counted and named ("· 1 not reporting").
 
 #### Scenario: One window
 - **GIVEN** the group "Windows" with only the balcony door, and the words "otwarte" / "zamknięte"
 - **WHEN** the door opens
 - **THEN** the group reads "Otwarte", with a warning level
+
+### Requirement: Sensor group level
+An active sensor group SHALL have its kind's level: a warning for open and unlocked, an alarm for a leak or smoke, info for motion.
+
+#### Scenario: Leak
+- **WHEN** one of the group "Leaks" reports water
+- **THEN** the group reads "1 of 3 wet: Kitchen" as an alarm
 
 ### Requirement: Checks
 The owner SHALL be able to create named checks: one to ten conditions combined with "all of" or "any of", using the same conditions as automations except other checks, with words and a level (fine, info, warning, alarm) for true and for false, a room for the tile and whether it shows. A check SHALL be evaluated when read; its explanation SHALL list what makes it true, or what is missing when it is false.
@@ -44,14 +51,28 @@ Automations SHALL be able to start when a sensor group becomes none, some or all
 - **THEN** the notification "Doors & windows: 1 of 3 open: Balcony for 5 min" is sent, and nothing is sent if it closes sooner
 
 ### Requirement: Status tiles
-The app SHALL show read-only status tiles in each room, before its actions: devices the owner chose (showing their summary or one reading), sensor groups and checks that show as tiles, each with its state in words, a level for its colour, and an explanation shown when tapped. A tile with no room SHALL show under "Other". The owner SHALL choose, on the device's, sensor group's or check's page, which members see each tile; every member SHALL see it until the owner unticks them. A tile's explanation SHALL leave out devices in rooms the member can't see.
+The app SHALL show read-only status tiles in each room, before its actions: devices the owner chose (showing their summary or one reading), sensor groups and checks that show as tiles, each with its state in words, a level for its colour, and an explanation shown when tapped. A tile with no room SHALL show under "Other". A tile's explanation SHALL leave out devices in rooms the member can't see.
+
+#### Scenario: Check tile explained
+- **WHEN** Anna taps the tile of the check "Ready to leave", which is false because a window in "Sypialnia" is open
+- **THEN** the explanation names the window, or leaves it out if Anna can't see "Sypialnia"
+
+### Requirement: Who sees a tile
+The owner SHALL choose, on the device's, sensor group's or check's page, which members see each tile; every member SHALL see it until the owner unticks them.
 
 #### Scenario: A tile hidden from one member
 - **WHEN** the owner unticks "Tom" under "In the app, for" on the check "Ready to leave"
 - **THEN** Tom's app no longer shows that tile, and Anna's does
 
 ### Requirement: Device tiles
-A device tile SHALL show a yes/no reading in the owner's words for its two states (or the reading's own words) with its kind's level when active; a number with its unit, temperatures in the owner's unit and coloured from blue (10 °C or less) through green (about 21 °C) to red (28 °C or more); CO₂ as a warning above 1000 ppm and an alarm above 1500 ppm; fine dust (PM2.5) as a warning above 35 and an alarm above 55; a battery below 15 % as a warning. A device that doesn't answer SHALL read "Not reporting", as a warning.
+A device tile SHALL show a yes/no reading in the owner's words for its two states (or the reading's own words) with its kind's level when active, and a number with its unit. A device that doesn't answer SHALL read "Not reporting", as a warning.
+
+#### Scenario: Not reporting
+- **WHEN** the thermometer chosen for a tile stops reporting
+- **THEN** its tile reads "Not reporting", as a warning
+
+### Requirement: Reading levels on tiles
+Temperatures SHALL be in the owner's unit and coloured from blue (10 °C or less) through green (about 21 °C) to red (28 °C or more). CO₂ SHALL be a warning above 1000 ppm and an alarm above 1500 ppm; fine dust (PM2.5) a warning above 35 and an alarm above 55; a battery below 15 % a warning.
 
 #### Scenario: Living room temperature
 - **WHEN** the living room thermometer reports 18.5 °C and the owner chose Fahrenheit
@@ -60,8 +81,21 @@ A device tile SHALL show a yes/no reading in the owner's words for its two state
 ### Requirement: Temperature unit
 The owner SHALL be able to show temperatures in Celsius or Fahrenheit. The choice SHALL apply to the app (tiles, room pages, action details) and to notification texts. Devices keep reporting Celsius, and conditions and steps keep using it.
 
+#### Scenario: Fahrenheit
+- **WHEN** the owner chooses Fahrenheit
+- **THEN** a 21 °C reading shows as "69.8 °F" in the app and in notification texts, and a rule "below 18 °C" still compares in Celsius
+
 ### Requirement: Notification texts with placeholders
 An automation's notification text SHALL fill in, when sent: {device} (the device or sensor group that started it), {state} (its state now, in words and the owner's unit), {duration} (its "stays so for"), {check} and {why} (the check that started it and its explanation), {rule} and {time}. Unknown placeholders SHALL stay as written.
+
+#### Scenario: Window left open
+- **GIVEN** a rule "Windows: some open for 30 minutes" with the text "{device}: {state} for {duration}"
+- **WHEN** the kitchen window stays open for 30 minutes
+- **THEN** the notification reads "Windows: 1 of 4 open: Kitchen for 30 min"
+
+#### Scenario: Unknown placeholder
+- **WHEN** a notification text contains "{room}"
+- **THEN** "{room}" is sent as written
 
 ### Requirement: Alerts to Synology Chat
 The owner SHALL be able to send notifications at or above a chosen level (alarms only, warnings and alarms, or everything) to a Synology Chat channel, by pasting the channel's incoming webhook address. Only incoming webhook addresses SHALL be accepted. The address SHALL be kept owner-only in the package's private folder and shown without its token. A test message SHALL be available, and Chat's refusals SHALL be shown in words. SynBee's own inbox SHALL keep every notification as before.

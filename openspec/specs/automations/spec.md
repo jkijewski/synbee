@@ -150,6 +150,15 @@ A value or threshold event SHALL optionally require the device to stay so for 1 
 ### Requirement: Notify step
 A rule step SHALL send a notification with a level (info, warning, alarm) and a text, with placeholders filled in when sent, to the hub's inbox and to Synology Chat when it is set up (see the [status and alerts spec](../status-and-alerts/spec.md)). The same notification within 10 minutes SHALL be counted as a repeat, and at most 60 new notifications an hour SHALL be kept, except alarms.
 
+#### Scenario: Door left open
+- **GIVEN** a rule "front door open for 5 minutes: warning "{device} is open""
+- **WHEN** the front door stays open for 5 minutes
+- **THEN** a warning "Front door is open" is in the inbox, and in Synology Chat when it is set up
+
+#### Scenario: Repeated notification
+- **WHEN** the same rule sends the same notification again 3 minutes later
+- **THEN** it is counted as a repeat of the first, not added as a new one
+
 ### Requirement: Sunrise and sunset
 A rule SHALL be able to start at sunrise or sunset at the home's location, up to 240 minutes before or after, on chosen weekdays, and a condition SHALL be able to check whether it is dark (sunset to sunrise). Sun times SHALL be computed on the hub, without an internet service. Without a home location, sun events SHALL NOT run, "it is dark" SHALL NOT be true, and the rule SHALL show a warning.
 

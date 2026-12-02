@@ -38,6 +38,14 @@ A member SHALL be allowed every action and every room by default, including acti
 ### Requirement: Status tiles and pausing alerts per member
 Every member SHALL see every status tile in the rooms they may see until the owner unticks them on the tile's device, sensor group or check page. The owner SHALL be able to allow single members to pause alerts from the app; no member may until allowed.
 
+#### Scenario: One member may pause alerts
+- **WHEN** the owner allows Anna to pause alerts, and not Tom
+- **THEN** Anna can pause alerts from the app, and Tom can't
+
+#### Scenario: New tile
+- **WHEN** the owner shows a new check as a tile in "Salon"
+- **THEN** every member who may see "Salon" sees the tile
+
 ### Requirement: Access from the item's page
 The owner SHALL be able to see and change which members may use an action on the action's page, and which may see a room on the room's page, with one checkbox per member. The App users page SHALL list each member's permissions grouped by room, with the room's colour and icon and the actions' icons; a room's own checkbox SHALL show or hide the room in the app.
 

@@ -196,21 +196,60 @@ A fade SHALL be sent only to devices whose Zigbee2MQTT definition offers it (the
 - **THEN** the editor shows no fade, and the command is sent without one and succeeds
 
 ### Requirement: Light groups
-The owner SHALL be able to add and remove a light group's members on its card. A member that doesn't answer SHALL be named in the error, and the other changes SHALL still be made. A group command SHALL be one Zigbee group message, except when a member is a Tuya datapoint device (`TS0601`): then each member SHALL get the command itself and confirm it, and the error SHALL name the members that didn't. A member that is a Zigbee end device, which never hears a group message, SHALL get its part of every group command sent to it directly.
+A light group SHALL be a Zigbee2MQTT group with a name shown in the hub, usable in actions, automations, conditions, rooms and status tiles, and switched from its own card. A group imported from Tuya SHALL exist in the hub, with the devices it probably holds, until it is created in Zigbee2MQTT once its devices have joined.
+
+#### Scenario: New group
+- **WHEN** the owner makes the group "salon" of two joined bulbs
+- **THEN** Zigbee2MQTT has the group "salon" with both bulbs, and the hub lists it with its controls
+
+#### Scenario: Imported group waits for its bulbs
+- **GIVEN** the group "salon światła" imported from Tuya, whose bulbs have not joined yet
+- **WHEN** the owner tries to switch it
+- **THEN** it is refused as not created yet, and once the bulbs have joined the owner can create it with them
+
+### Requirement: Editing a light group
+Each created group's card SHALL offer Edit, which changes its name and its members in one place, and SHALL let the owner remove a member or add one directly on the card. A name SHALL be 1 to 60 characters and SHALL NOT be another group's. A member that doesn't answer a membership change SHALL be named in the error, and the other changes SHALL still be made.
+
+#### Scenario: Name and members at once
+- **WHEN** the owner edits "salon", renames it "Salon główny", adds a bulb and saves
+- **THEN** the group has the new name and three bulbs
+
+#### Scenario: Name taken
+- **WHEN** the owner renames "salon" to "kuchnia", the name of another group
+- **THEN** the rename is refused, and "salon" keeps its name
+
+#### Scenario: Member out of reach
+- **WHEN** the owner adds two lights to a group and one of them is powered off
+- **THEN** the other is added, and the error names the one that is off
+
+### Requirement: A renamed group stays the same group
+Renaming a group SHALL keep its id, so the actions, automations, conditions, rooms and tiles that use it SHALL keep working and show the new name. A group created in Zigbee2MQTT SHALL be renamed there to the ASCII form of the new name, on every gateway it has lights on, and SHALL keep its Zigbee2MQTT id and members; while Zigbee2MQTT is not connected, its rename SHALL be refused. A group not created yet SHALL be renamed in the hub only.
+
+#### Scenario: Action keeps its group
+- **GIVEN** the action "salon on" switches on the group "salon"
+- **WHEN** the owner renames the group "Salon główny"
+- **THEN** Zigbee2MQTT's group is named "salon_glowny", and "salon on" shows "Salon główny" and switches its lights on
+
+### Requirement: Group commands
+A group command SHALL be one Zigbee group message, except when a member is a Tuya datapoint device (`TS0601`): then each member SHALL get its own part of the command and confirm it, and the error SHALL name the members that didn't.
 
 #### Scenario: Colour on the bedroom group
 - **GIVEN** "Living room lights" with three WZ5 LED controllers
 - **WHEN** the owner chooses blue for the group
 - **THEN** all three turn blue, each confirmed
 
+### Requirement: End-device members get their part directly
+A member that is a Zigbee end device, which never hears a group message, SHALL also get its part of every group command sent to it, one message per device, without waiting for its confirmation. Zigbee2MQTT's assumed ("optimistic") state after a group command SHALL NOT be taken as the end device's answer.
+
 #### Scenario: Wall switch without neutral in a group
 - **GIVEN** a group with the right channel ("Sufit") of an Aqara H1 no-neutral double rocker, an end device
 - **WHEN** the owner switches the group off
 - **THEN** the group message goes out, the switch gets "right channel off" sent to it, and Sufit switches off
 
-#### Scenario: Member out of reach
-- **WHEN** the owner adds two lights to a group and one of them is powered off
-- **THEN** the other is added, and the error names the one that is off
+#### Scenario: Routers get only the broadcast
+- **GIVEN** a group of two mains-powered bulbs and the H1's right channel
+- **WHEN** the owner switches the group on
+- **THEN** one group message goes out, and only the H1 gets a message of its own
 
 ### Requirement: Light group members
 A light group's members SHALL be lights, on/off switches and plugs, and single on/off channels of multi-channel switches. A channel SHALL be a member by its Zigbee endpoint, found from Zigbee2MQTT's endpoint names, and a channel without an endpoint of its own SHALL NOT be offered. A channel SHALL be shown as "<device> · <channel>", with the owner's channel label, else Zigbee2MQTT's channel name. Members SHALL be added, removed and matched by device and endpoint.
@@ -244,6 +283,14 @@ A group SHALL offer every setting any of its members has (on/off, brightness, co
 #### Scenario: Switch channels only
 - **WHEN** the owner switches off the group of the three channels of "biurko komputerowe"
 - **THEN** the group offers only on/off, and all three channels switch off
+
+### Requirement: Each member takes only its part
+When a setting other than on/off isn't for every member, the group message SHALL carry no on/off: a brightness SHALL switch on only the lights that dim, and for a colour or white temperature the lights that take it and are off SHALL be switched on one by one before the setting goes to the group. A Tuya datapoint member SHALL get only the values it takes.
+
+#### Scenario: Brightness leaves the plain light alone
+- **GIVEN** a group of a plain on/off light and a dimmable light, both off
+- **WHEN** the owner sets the group's brightness to 30 % without switching it on first
+- **THEN** only the dimmable light switches on, at 30 %, and the plain light stays off
 
 ### Requirement: A missed command is sent once more
 A command that isn't confirmed in time SHALL be sent once more, if that can't apply twice: a toggle SHALL be repeated as the value it was meant to reach, and relative changes SHALL NOT be repeated. If it still isn't confirmed, the command SHALL fail.
@@ -284,6 +331,14 @@ Yes/no sensors SHALL be shown with words of their meaning (Open / Closed, Motion
 ### Requirement: Refresh
 For devices whose features can be read on request, the device page SHALL offer Refresh, which asks the device for its current values and shows them, or says that the device didn't answer.
 
+#### Scenario: Refreshing a plug
+- **WHEN** the owner presses Refresh on a smart plug's page
+- **THEN** the plug is asked for its current values, and the page shows what it answers
+
+#### Scenario: No answer
+- **WHEN** the device is off or out of range and the owner presses Refresh
+- **THEN** the page says that the device didn't answer
+
 ### Requirement: Lock safety
 Door locks SHALL be shown as Locked / Unlocked. Unlocking from the device page SHALL ask for confirmation, and the command API SHALL refuse an unlock without it. Action and rule steps that unlock SHALL show a warning in their editors.
 
@@ -294,8 +349,25 @@ Door locks SHALL be shown as Locked / Unlocked. Unlocking from the device page S
 ### Requirement: Reading history
 The hub SHALL keep numeric and yes/no readings raw for 7 days, as 5-minute averages for 90 days and as hourly averages for 2 years, configurable, with a cap on raw readings, and SHALL show them as graphs for 24 hours, 7 days, 30 days and a year.
 
+#### Scenario: A day of temperatures
+- **WHEN** the owner opens a thermometer's graph for 24 hours
+- **THEN** it shows every reading of that day
+
+#### Scenario: A year of temperatures
+- **WHEN** the owner opens the same graph for a year
+- **THEN** it shows hourly averages
+
 ### Requirement: Energy totals
 For devices with an energy counter, the hub SHALL count kWh per day from the counter's increases, ignoring restarts, replaced devices and implausible jumps, and SHALL show today, this month and the last month per day, for each device and in total.
 
+#### Scenario: Plug restarted
+- **GIVEN** a plug whose counter read 12.4 kWh
+- **WHEN** it loses power and its counter starts again from 0, then reaches 0.3 kWh
+- **THEN** today's total grows by 0.3 kWh, not by a negative amount
+
 ### Requirement: Notification inbox and alarms
 The web interface SHALL show unread notifications on a bell, red when an alarm is unread, and list them with links to the device or rule. Leak, smoke, carbon monoxide and gas alarms SHALL notify when they start, unless the owner turns that off.
+
+#### Scenario: Leak
+- **WHEN** a leak sensor reports water
+- **THEN** an alarm notification is sent, and the bell turns red until it is read

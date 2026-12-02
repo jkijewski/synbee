@@ -30,3 +30,4 @@ Each record states one decision about how SynBee is built, as it is now: the con
 | 0024 | [Sensor groups, checks and status tiles](0024-sensor-groups-and-checks.md) |
 | 0025 | [Alerts leave the hub through Synology Chat](0025-alerts-through-synology-chat.md) |
 | 0026 | [SynBee's own Package Center source, static on GitHub](0026-package-source.md) |
+| 0027 | [End-device group members get their part of a group command directly](0027-end-device-group-members.md) |

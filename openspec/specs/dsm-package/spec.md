@@ -50,11 +50,18 @@ The package SHALL be built as one SPK per architecture, `x86_64` for Intel and A
 - **THEN** it holds the ARM64 Node.js and only the ARM64 serial port binding, and its INFO says `arch="armv8"`
 
 ### Requirement: Package Center review
-The package SHALL meet Synology's publication review: the required INFO fields (`package`, `version`, `os_min_ver`, `description`, `arch`, `maintainer`) and no deprecated ones, a non-privileged user, clean install, start, stop, upgrade and uninstall, offline installation without unusual connections, every listening port registered without conflicts, no error logs, AppArmor denials or core dumps, and passing Security Advisor and Antivirus Essential. The build SHALL refuse to produce a package with a missing required field or a deprecated one.
+The package SHALL have the INFO fields Synology's publication review requires (`package`, `version`, `os_min_ver`, `description`, `arch`, `maintainer`) and no deprecated ones. The build SHALL refuse to produce a package with a missing required field or a deprecated one.
 
 #### Scenario: Deprecated field
 - **WHEN** someone adds `thirdparty="yes"` to the INFO template
 - **THEN** the build fails and names the field
+
+### Requirement: Clean on DSM
+The package SHALL run as a non-privileged user; install, start, stop, upgrade and uninstall cleanly; install offline without unusual connections; register every listening port without conflicts; leave no error logs, AppArmor denials or core dumps; and pass Security Advisor and Antivirus Essential.
+
+#### Scenario: Security Advisor
+- **WHEN** Security Advisor runs a full scan with SynBee installed and running
+- **THEN** it reports no findings about SynBee
 
 #### Scenario: Loopback port
 - **WHEN** the package is installed

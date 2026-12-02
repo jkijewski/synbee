@@ -1,5 +1,4 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
-import { autoIcon } from '../device-icons.js';
 import { GroupError } from '../groups.js';
 import { PHOTO_SIZES, RoomError, type PhotoSize } from '../rooms.js';
 import { idParam, type RouteContext } from './context.js';
@@ -84,8 +83,8 @@ export function registerRoomRoutes(app: FastifyInstance, ctx: RouteContext): voi
       const room = rooms.list().find((r) => r.id === idParam(req.params.id));
       if (!room) throw new RoomError('Unknown room', 404);
       const lights = room.devices.filter((ieee) => {
-        const z = control?.knownDevices().find((d) => d.ieee_address.toLowerCase() === ieee);
-        return autoIcon(z?.definition) === 'lightbulb';
+        const z = control?.knownDevices().find((d) => d.id.toLowerCase() === ieee);
+        return z?.definition?.icon === 'lightbulb';
       });
       if (lights.length < 2) throw new RoomError('The room needs at least two lights that have joined', 409);
       return groups.create({ name: room.name, members: lights.map((ieee) => ({ ieee })) });

@@ -1,4 +1,4 @@
-import type { ButtonPress, PressType } from '../button-press.js';
+import type { ButtonPress, PressType } from '../../../button-press.js';
 import type { DeviceDriver } from './types.js';
 
 // Tuya wireless remotes (the "Wireless Switch" family, 1 to 4 buttons). Their `action` values are Zigbee2MQTT's

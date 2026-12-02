@@ -1,5 +1,5 @@
-import type { ExposedProperty } from '../exposes.js';
-import type { Z2mDevice } from '../ports.js';
+import type { ExposedProperty } from '../../../exposes.js';
+import type { Z2mDevice } from '../wire.js';
 import type { CommandPart, DeviceDriver } from './types.js';
 
 // Tuya LED controllers that speak Tuya's own datapoints instead of standard Zigbee clusters (model id TS0601).

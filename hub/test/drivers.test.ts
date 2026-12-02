@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { normalisePress } from '../src/buttons.js';
-import { fitLightValues } from '../src/device-kinds.js';
-import { defaultDriver, driverFor, driverForModel, tuyaDatapointLight, type DeviceDriver } from '../src/drivers/index.js';
-import { VERIFIED_MANUFACTURERS } from '../src/drivers/tuya-datapoint-light.js';
-import { flattenExposes } from '../src/exposes.js';
-import type { Z2mDevice } from '../src/ports.js';
+import { normalisePress } from '../src/adapters/zigbee2mqtt/buttons.js';
+import { fitLightValues } from '../src/adapters/zigbee2mqtt/device-kinds.js';
+import { defaultDriver, driverFor, driverForModel, tuyaDatapointLight, type DeviceDriver } from '../src/adapters/zigbee2mqtt/drivers/index.js';
+import { VERIFIED_MANUFACTURERS } from '../src/adapters/zigbee2mqtt/drivers/tuya-datapoint-light.js';
+import { flattenExposes } from '../src/adapters/zigbee2mqtt/exposes.js';
+import type { Z2mDevice } from '../src/adapters/zigbee2mqtt/wire.js';
 import { sampleBulb, sampleWz5 } from '../src/sim/sample-devices.js';
 
 const wz5 = sampleWz5('0x60a423fffe000001', 'wz5') as unknown as Z2mDevice;

@@ -1,10 +1,10 @@
-import { flattenExposes, type ExposedProperty } from './exposes.js';
+import type { ExposedProperty } from './exposes.js';
 import { relativeKeys, TRANSITION } from './features/index.js';
 import { isLight, lightSummary, summaryWords, type LightMode } from './features/light-summary.js';
-import type { Z2mDevice } from './ports.js';
+import type { Device } from './ports.js';
 
 // What a light group can hold: whole lights, single on/off switches and plugs, and each on/off channel of a
-// multi-channel switch (one Zigbee endpoint, such as l2 of a 3-gang switch). A channel member is a group member with
+// multi-channel switch (one endpoint, such as l2 of a 3-gang switch). A channel member is a group member with
 // that endpoint; its on/off is the device's `state_<channel>`. Pure: shared by the hub and the web UI.
 
 export type GroupMemberKind = 'light' | 'switch';
@@ -12,24 +12,24 @@ export type GroupMemberKind = 'light' | 'switch';
 /** Something that can be put into a light group. */
 export interface GroupChoice {
   ieee: string;
-  /** The Zigbee endpoint, for a channel of a multi-channel switch; absent for a whole device. */
+  /** The endpoint, for a channel of a multi-channel switch; absent for a whole device. */
   endpoint?: number;
-  /** Zigbee2MQTT's name of the channel (l1, l2…). */
+  /** The channel's name in its network (l1, l2…). */
   channel?: string;
   kind: GroupMemberKind;
 }
 
-const propsOf = (device: Z2mDevice | undefined): ExposedProperty[] => flattenExposes(device?.definition?.exposes);
+const propsOf = (device: Device | undefined): ExposedProperty[] => device?.definition?.capabilities ?? [];
 
-/** The name Zigbee2MQTT gives one of the device's endpoints (l1, l2…), from its device list; undefined if none. */
-export function endpointName(device: Z2mDevice | undefined, endpoint: number | undefined): string | undefined {
+/** The name one of the device's endpoints has (l1, l2…); undefined if none. */
+export function endpointName(device: Device | undefined, endpoint: number | undefined): string | undefined {
   if (endpoint === undefined) return undefined;
   const name = device?.endpoints?.[String(endpoint)]?.name;
   return typeof name === 'string' && name !== '' && name !== 'default' ? name : undefined;
 }
 
 /** The endpoint with this name, when exactly one endpoint has it. Devices that put every channel on one endpoint have none. */
-export function endpointNumber(device: Z2mDevice | undefined, name: string): number | undefined {
+export function endpointNumber(device: Device | undefined, name: string): number | undefined {
   const ids = Object.entries(device?.endpoints ?? {})
     .filter(([, e]) => e?.name === name)
     .map(([id]) => Number(id))
@@ -46,7 +46,7 @@ function channelStateProp(props: ExposedProperty[], channel: string): ExposedPro
 }
 
 /** The device's on/off channels that can each be a group member: those with an endpoint of their own. */
-export function switchChannels(device: Z2mDevice | undefined): Array<{ channel: string; endpoint: number }> {
+export function switchChannels(device: Device | undefined): Array<{ channel: string; endpoint: number }> {
   const props = propsOf(device);
   const out: Array<{ channel: string; endpoint: number }> = [];
   for (const p of props) {
@@ -58,13 +58,13 @@ export function switchChannels(device: Z2mDevice | undefined): Array<{ channel: 
 }
 
 /** The channel a group member is, when it is one channel of a multi-channel switch. */
-export function memberChannel(device: Z2mDevice | undefined, endpoint: number | undefined): string | undefined {
+export function memberChannel(device: Device | undefined, endpoint: number | undefined): string | undefined {
   const name = endpointName(device, endpoint);
   return name && channelStateProp(propsOf(device), name) ? name : undefined;
 }
 
 /** The property that says whether a member is on: `state_l2` for a channel, `state` otherwise. */
-export function memberStateKey(device: Z2mDevice | undefined, endpoint: number | undefined): string {
+export function memberStateKey(device: Device | undefined, endpoint: number | undefined): string {
   const channel = memberChannel(device, endpoint);
   return channel ? `state_${channel}` : 'state';
 }
@@ -75,9 +75,9 @@ function isOnOff(props: ExposedProperty[]): boolean {
 }
 
 /** What of this device can go into a light group: the whole light or switch, or each of its on/off channels. */
-export function groupChoices(device: Z2mDevice | undefined): GroupChoice[] {
+export function groupChoices(device: Device | undefined): GroupChoice[] {
   if (!device?.definition) return [];
-  const ieee = device.ieee_address.toLowerCase();
+  const ieee = device.id.toLowerCase();
   const props = propsOf(device);
   if (isLight(props)) return [{ ieee, kind: 'light' }];
   if (isOnOff(props)) return [{ ieee, kind: 'switch' }];
@@ -88,7 +88,7 @@ export function groupChoices(device: Z2mDevice | undefined): GroupChoice[] {
  * What one member offers a group: a channel its on/off (as the group's `state`), a device its main controls (not its
  * settings or diagnostics, nor the controls of one of its endpoints).
  */
-export function memberProperties(device: Z2mDevice | undefined, endpoint: number | undefined): ExposedProperty[] {
+export function memberProperties(device: Device | undefined, endpoint: number | undefined): ExposedProperty[] {
   const props = propsOf(device);
   const channel = memberChannel(device, endpoint);
   if (channel) {
@@ -99,7 +99,7 @@ export function memberProperties(device: Z2mDevice | undefined, endpoint: number
 }
 
 /** Whether a member takes this group value: one of its own properties, or a relative change of one (brightness_step). */
-export function memberTakes(device: Z2mDevice | undefined, endpoint: number | undefined, key: string): boolean {
+export function memberTakes(device: Device | undefined, endpoint: number | undefined, key: string): boolean {
   const own = memberProperties(device, endpoint);
   return own.some((p) => p.property === key && p.writable) || relativeKeys(own).has(key);
 }
@@ -108,7 +108,7 @@ export function memberTakes(device: Z2mDevice | undefined, endpoint: number | un
  * What a group can be set to: everything any member can do (on/off, brightness, colour, white temperature…), so a
  * group of a dimmable and a plain light offers brightness. Ranges and choices are those of all members together.
  */
-export function groupProperties(members: Array<{ device: Z2mDevice | undefined; endpoint?: number }>): ExposedProperty[] {
+export function groupProperties(members: Array<{ device: Device | undefined; endpoint?: number }>): ExposedProperty[] {
   const out = new Map<string, ExposedProperty>();
   for (const m of members) {
     if (!m.device?.definition) continue;
@@ -136,7 +136,7 @@ export function groupProperties(members: Array<{ device: Z2mDevice | undefined; 
  * with the on/off that comes with it; a member with none of the command's settings takes nothing, so a relay or a
  * plain light doesn't switch on for a dimming or a colour.
  */
-export function memberValues(device: Z2mDevice | undefined, endpoint: number | undefined, values: Record<string, unknown>): Record<string, unknown> {
+export function memberValues(device: Device | undefined, endpoint: number | undefined, values: Record<string, unknown>): Record<string, unknown> {
   const settings = Object.keys(values).filter((k) => k !== 'state' && k !== TRANSITION);
   const mine = settings.filter((k) => memberTakes(device, endpoint, k));
   if (settings.length > 0 && mine.length === 0) return {};
@@ -153,7 +153,7 @@ export function memberValues(device: Z2mDevice | undefined, endpoint: number | u
 }
 
 /** Whether a member is on, from its reported state; undefined when it hasn't said. */
-export function memberIsOn(device: Z2mDevice | undefined, endpoint: number | undefined, state: Record<string, unknown>): boolean | undefined {
+export function memberIsOn(device: Device | undefined, endpoint: number | undefined, state: Record<string, unknown>): boolean | undefined {
   const key = memberStateKey(device, endpoint);
   const value = state[key];
   if (value === undefined) return undefined;
@@ -162,7 +162,7 @@ export function memberIsOn(device: Z2mDevice | undefined, endpoint: number | und
 }
 
 /** One member in words: a light's look ("On · red · 29 %"), or "On" / "Off" for a switch or channel; empty when unknown. */
-export function memberWords(device: Z2mDevice | undefined, endpoint: number | undefined, state: Record<string, unknown>, mode: LightMode | null): string {
+export function memberWords(device: Device | undefined, endpoint: number | undefined, state: Record<string, unknown>, mode: LightMode | null): string {
   const props = propsOf(device);
   if (!memberChannel(device, endpoint) && isLight(props)) return summaryWords(lightSummary(props, state, mode));
   if (!memberChannel(device, endpoint) && !isOnOff(props)) return '';

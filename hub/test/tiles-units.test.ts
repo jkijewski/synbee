@@ -18,7 +18,7 @@ function setup() {
   const db = openDatabase(':memory:');
   const fake = new FakeDevices();
   const devices = new Devices(db);
-  for (const d of fake.knownDevices()) devices.addPaired(d.ieee_address, d.friendly_name);
+  for (const d of fake.knownDevices()) devices.addPaired(d.id, d.name);
   const rooms = new Rooms(db);
   const views = new DeviceViews(db, fake, new LightGroups(db, fake), rooms);
   const deviceTiles = new DeviceTiles(db);

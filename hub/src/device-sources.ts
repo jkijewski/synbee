@@ -1,14 +1,15 @@
 import { EventEmitter } from 'node:events';
 import type { ExposedProperty } from './exposes.js';
 import type { LightMode } from './features/light-summary.js';
-import { CommandError, type DeviceControl, type DeviceEvents, type GroupControl, type Z2mDevice, type Z2mGroup } from './ports.js';
+import { CommandError, type Device, type DeviceControl, type DeviceEvents, type DeviceGroup, type GroupControl } from './ports.js';
 
-// Device sources (0023): the hexagon's edge. The core (rules, actions, groups, rooms, history, the app) uses the ports
-// DeviceControl and GroupControl and never knows where a device lives. Each source is an adapter behind those ports:
-// today one Zigbee2MQTT per gateway, later a Matter/Thread controller. DeviceSources is the router that presents them
-// all as one: it sends each command to the source that knows the device, and passes on every source's events.
+// Device sources (0023, 0028): the hexagon's edge. The core (rules, actions, groups, rooms, history, the app) uses the
+// ports DeviceControl and GroupControl and never knows where a device lives. Each source is a device network adapter
+// behind those ports (adapters/<network>/): today one Zigbee2MQTT per gateway; another network, such as Matter, is one
+// more source. DeviceSources is the router that presents them all as one: it sends each command to the source that
+// knows the device, and passes on every source's events.
 //
-// Zigbee group ids are 16-bit and per network, so a group of source n is seen by the core as (n - 1) * 65536 + id; the
+// Group ids are per source (16-bit for Zigbee), so a group of source n is seen by the core as (n - 1) * 65536 + id; the
 // first source's ids are unchanged. Groups of the same name on several sources are one group to the core (a light
 // group whose lights are on several gateways): commands go to each part.
 
@@ -58,13 +59,13 @@ export class DeviceSources extends EventEmitter implements DeviceControl, GroupC
   }
 
   /** The source a device is on, by its id; undefined when no source knows it (yet). */
-  sourceOf(ieee: string): SourceEntry | undefined {
-    const id = ieee.toLowerCase();
-    return this.entries.find((e) => e.source.knownDevices().some((d) => d.ieee_address.toLowerCase() === id));
+  sourceOf(deviceId: string): SourceEntry | undefined {
+    const id = deviceId.toLowerCase();
+    return this.entries.find((e) => e.source.knownDevices().some((d) => d.id.toLowerCase() === id));
   }
 
-  private owner(ieee: string): DeviceSource {
-    const e = this.sourceOf(ieee);
+  private owner(deviceId: string): DeviceSource {
+    const e = this.sourceOf(deviceId);
     if (!e) throw new CommandError('Unknown device, or its gateway is not connected', 404);
     return e.source;
   }
@@ -73,20 +74,20 @@ export class DeviceSources extends EventEmitter implements DeviceControl, GroupC
     return this.entries.some((e) => e.source.connected());
   }
 
-  knownDevices(): Z2mDevice[] {
+  knownDevices(): Device[] {
     return this.entries.flatMap((e) => e.source.knownDevices());
   }
 
-  deviceState(ieee: string): Record<string, unknown> | undefined {
-    return this.sourceOf(ieee)?.source.deviceState(ieee);
+  deviceState(deviceId: string): Record<string, unknown> | undefined {
+    return this.sourceOf(deviceId)?.source.deviceState(deviceId);
   }
 
-  async command(ieee: string, values: Record<string, unknown>): Promise<Record<string, unknown>> {
-    return this.owner(ieee).command(ieee, values);
+  async command(deviceId: string, values: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.owner(deviceId).command(deviceId, values);
   }
 
-  isOnline(ieee: string): boolean | undefined {
-    return this.sourceOf(ieee)?.source.isOnline(ieee);
+  isOnline(deviceId: string): boolean | undefined {
+    return this.sourceOf(deviceId)?.source.isOnline(deviceId);
   }
 
   /** Every source up: true; any of them down: false; null until they have all said. */
@@ -97,49 +98,49 @@ export class DeviceSources extends EventEmitter implements DeviceControl, GroupC
     return states.every((s) => s === true) ? true : null;
   }
 
-  async refresh(ieee: string, properties: string[]): Promise<Record<string, unknown>> {
-    return this.owner(ieee).refresh(ieee, properties);
+  async refresh(deviceId: string, properties: string[]): Promise<Record<string, unknown>> {
+    return this.owner(deviceId).refresh(deviceId, properties);
   }
 
-  lightMode(ieee: string): LightMode | null {
-    return this.sourceOf(ieee)?.source.lightMode(ieee) ?? null;
+  lightMode(deviceId: string): LightMode | null {
+    return this.sourceOf(deviceId)?.source.lightMode(deviceId) ?? null;
   }
 
-  async rename(ieee: string, displayName: string): Promise<void> {
-    return this.owner(ieee).rename(ieee, displayName);
+  async rename(deviceId: string, displayName: string): Promise<void> {
+    return this.owner(deviceId).rename(deviceId, displayName);
   }
 
-  async interview(ieee: string): Promise<void> {
-    return this.owner(ieee).interview(ieee);
+  async interview(deviceId: string): Promise<void> {
+    return this.owner(deviceId).interview(deviceId);
   }
 
-  async configure(ieee: string): Promise<void> {
-    return this.owner(ieee).configure(ieee);
+  async configure(deviceId: string): Promise<void> {
+    return this.owner(deviceId).configure(deviceId);
   }
 
-  async leave(ieee: string): Promise<void> {
-    return this.owner(ieee).leave(ieee);
+  async leave(deviceId: string): Promise<void> {
+    return this.owner(deviceId).leave(deviceId);
   }
 
   // Groups: global ids, merged by name across sources.
 
-  private parts(global: number): Array<{ entry: SourceEntry; group: Z2mGroup }> {
+  private parts(global: number): Array<{ entry: SourceEntry; group: DeviceGroup }> {
     const home = this.entries.find((e) => e.id === Math.floor(global / GROUP_SPAN) + 1);
     const first = home?.source.groups().find((g) => g.id === global % GROUP_SPAN);
     if (!home || !first) return [];
     return this.entries.flatMap((entry) => {
-      const g = entry === home ? first : entry.source.groups().find((x) => x.friendly_name === first.friendly_name);
+      const g = entry === home ? first : entry.source.groups().find((x) => x.name === first.name);
       return g ? [{ entry, group: g }] : [];
     });
   }
 
-  groups(): Z2mGroup[] {
-    const byName = new Map<string, Z2mGroup>();
+  groups(): DeviceGroup[] {
+    const byName = new Map<string, DeviceGroup>();
     for (const e of this.entries) {
       for (const g of e.source.groups()) {
-        const seen = byName.get(g.friendly_name);
+        const seen = byName.get(g.name);
         if (seen) seen.members = [...seen.members, ...g.members];
-        else byName.set(g.friendly_name, { ...g, id: (e.id - 1) * GROUP_SPAN + g.id, members: [...g.members] });
+        else byName.set(g.name, { ...g, id: (e.id - 1) * GROUP_SPAN + g.id, members: [...g.members] });
       }
     }
     return [...byName.values()];
@@ -152,14 +153,14 @@ export class DeviceSources extends EventEmitter implements DeviceControl, GroupC
   }
 
   /** A group on the source of its first member; members on other sources get a part of the same name there. */
-  async createGroup(display: string, members: Array<{ ieee: string; endpoint?: number }>): Promise<Z2mGroup> {
-    const bySource = new Map<SourceEntry, Array<{ ieee: string; endpoint?: number }>>();
+  async createGroup(display: string, members: Array<{ deviceId: string; endpoint?: number }>): Promise<DeviceGroup> {
+    const bySource = new Map<SourceEntry, Array<{ deviceId: string; endpoint?: number }>>();
     for (const m of members) {
-      const e = this.sourceOf(m.ieee);
-      if (!e) throw new CommandError(`${m.ieee} is not on any connected gateway`, 409);
+      const e = this.sourceOf(m.deviceId);
+      if (!e) throw new CommandError(`${m.deviceId} is not on any connected gateway`, 409);
       bySource.set(e, [...(bySource.get(e) ?? []), m]);
     }
-    let first: Z2mGroup | null = null;
+    let first: DeviceGroup | null = null;
     for (const [entry, list] of bySource) {
       const g = await entry.source.createGroup(display, list);
       if (!first) first = { ...g, id: (entry.id - 1) * GROUP_SPAN + g.id };
@@ -168,22 +169,22 @@ export class DeviceSources extends EventEmitter implements DeviceControl, GroupC
     return this.groups().find((g) => g.id === first!.id) ?? first;
   }
 
-  async addGroupMember(group: number, ieee: string, endpoint?: number): Promise<void> {
+  async addGroupMember(group: number, deviceId: string, endpoint?: number): Promise<void> {
     const parts = this.parts(group);
     if (parts.length === 0) throw new CommandError('Unknown group', 404);
-    const e = this.sourceOf(ieee);
-    if (!e) throw new CommandError(`${ieee} is not on any connected gateway`, 409);
+    const e = this.sourceOf(deviceId);
+    if (!e) throw new CommandError(`${deviceId} is not on any connected gateway`, 409);
     const part = parts.find((p) => p.entry === e);
-    if (part) await e.source.addGroupMember(part.group.id, ieee, endpoint);
-    else await e.source.createGroup(parts[0]!.group.friendly_name, [{ ieee, endpoint }]);
+    if (part) await e.source.addGroupMember(part.group.id, deviceId, endpoint);
+    else await e.source.createGroup(parts[0]!.group.name, [{ deviceId, endpoint }]);
   }
 
-  async removeGroupMember(group: number, ieee: string, endpoint?: number): Promise<void> {
+  async removeGroupMember(group: number, deviceId: string, endpoint?: number): Promise<void> {
     const part = this.parts(group).find((p) =>
-      p.group.members.some((m) => m.ieee_address.toLowerCase() === ieee.toLowerCase() && (endpoint === undefined || m.endpoint === endpoint)),
+      p.group.members.some((m) => m.deviceId.toLowerCase() === deviceId.toLowerCase() && (endpoint === undefined || m.endpoint === endpoint)),
     );
     if (!part) throw new CommandError('Not a member of this group', 404);
-    await part.entry.source.removeGroupMember(part.group.id, ieee, endpoint);
+    await part.entry.source.removeGroupMember(part.group.id, deviceId, endpoint);
   }
 
   async removeGroup(group: number): Promise<void> {

@@ -1,8 +1,6 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { saveDeviceSettings } from '../device-settings.js';
 import { DeviceError } from '../devices.js';
-import { flattenExposes } from '../exposes.js';
-import { buttonEvents } from '../buttons.js';
 import { RoomError } from '../rooms.js';
 import { CommandError } from '../ports.js';
 import { attentionList } from '../attention.js';
@@ -30,8 +28,8 @@ export function registerDeviceRoutes(app: FastifyInstance, ctx: RouteContext): v
 
   // A light's look in a few words (0008), or null for other devices and lights without a known state.
   const lightOf = (ieee: string) => {
-    const z = control?.knownDevices().find((x) => x.ieee_address.toLowerCase() === ieee);
-    const props = flattenExposes(z?.definition?.exposes);
+    const z = control?.knownDevices().find((x) => x.id.toLowerCase() === ieee);
+    const props = z?.definition?.capabilities ?? [];
     if (!control || !isLight(props)) return null;
     return lightSummary(props, control.deviceState(ieee) ?? {}, control.lightMode(ieee));
   };
@@ -44,21 +42,21 @@ export function registerDeviceRoutes(app: FastifyInstance, ctx: RouteContext): v
     const ieee = req.params.ieee.toLowerCase();
     const row = devices.get(ieee);
     if (!row) return reply.code(404).send({ error: 'Unknown device' });
-    const z = control?.knownDevices().find((d) => d.ieee_address.toLowerCase() === ieee);
+    const z = control?.knownDevices().find((d) => d.id.toLowerCase() === ieee);
     return {
       ...row,
       recognised: Boolean(z?.definition),
       supported: z?.supported ?? null,
-      model: z?.definition?.model ?? z?.model_id ?? null,
+      model: z?.definition?.model ?? z?.modelId ?? null,
       vendor: z?.definition?.vendor ?? z?.manufacturer ?? null,
-      properties: flattenExposes(z?.definition?.exposes),
-      events: buttonEvents(z?.definition?.model, z?.definition?.exposes),
+      properties: z?.definition?.capabilities ?? [],
+      events: z?.definition?.events ?? [],
       state: control?.deviceState(ieee) ?? {},
       online: control?.isOnline(ieee) ?? null,
       labels: labelsOf(ieee),
       ...iconOf(ieee),
       alsoRooms: rooms.alsoRooms(ieee),
-      raw: z && !z.definition ? { modelId: z.model_id ?? null, manufacturer: z.manufacturer ?? null, interviewCompleted: z.interview_completed ?? null } : null,
+      raw: z && !z.definition ? { modelId: z.modelId ?? null, manufacturer: z.manufacturer ?? null, interviewCompleted: z.interviewed ?? null } : null,
       light: lightOf(ieee),
       timers: timersOf(ieee),
     };
@@ -74,8 +72,8 @@ export function registerDeviceRoutes(app: FastifyInstance, ctx: RouteContext): v
     if (!control) return reply.code(503).send({ error: 'Zigbee2MQTT is not connected' });
     const body = req.body;
     if (!body || typeof body !== 'object' || Array.isArray(body)) return reply.code(400).send({ error: 'Send an object of property values' });
-    const z = control.knownDevices().find((d) => d.ieee_address.toLowerCase() === req.params.ieee.toLowerCase());
-    const question = confirmationFor(flattenExposes(z?.definition?.exposes), body as Record<string, unknown>);
+    const z = control.knownDevices().find((d) => d.id.toLowerCase() === req.params.ieee.toLowerCase());
+    const question = confirmationFor(z?.definition?.capabilities ?? [], body as Record<string, unknown>);
     if (question && req.query.confirmed !== '1') return reply.code(409).send({ ok: false, error: question, confirm: question });
     try {
       return { ok: true, state: await control.command(req.params.ieee, body as Record<string, unknown>) };
@@ -88,8 +86,8 @@ export function registerDeviceRoutes(app: FastifyInstance, ctx: RouteContext): v
   // Asks the device for its current values, for devices that report only changes (Zigbee2MQTT's "get").
   app.post<{ Params: { ieee: string } }>('/api/devices/:ieee/refresh', async (req, reply) => {
     if (!control) return reply.code(503).send({ error: 'Zigbee2MQTT is not connected' });
-    const z = control.knownDevices().find((d) => d.ieee_address.toLowerCase() === req.params.ieee.toLowerCase());
-    const gettable = flattenExposes(z?.definition?.exposes).filter((p) => p.gettable).map((p) => p.property);
+    const z = control.knownDevices().find((d) => d.id.toLowerCase() === req.params.ieee.toLowerCase());
+    const gettable = (z?.definition?.capabilities ?? []).filter((p) => p.gettable).map((p) => p.property);
     try {
       return { ok: true, state: await control.refresh(req.params.ieee, gettable) };
     } catch (err) {
@@ -146,7 +144,7 @@ export function registerDeviceRoutes(app: FastifyInstance, ctx: RouteContext): v
     const ieee = req.params.ieee.toLowerCase();
     const row = devices.get(ieee);
     if (!row) return reply.code(404).send({ error: 'Unknown device' });
-    if (row.status === 'joined' && control?.knownDevices().some((d) => d.ieee_address.toLowerCase() === ieee)) {
+    if (row.status === 'joined' && control?.knownDevices().some((d) => d.id.toLowerCase() === ieee)) {
       if (!control.connected()) return reply.code(503).send({ error: 'Zigbee2MQTT is not connected, so the device could not be told to leave' });
       try {
         await control.leave(ieee);

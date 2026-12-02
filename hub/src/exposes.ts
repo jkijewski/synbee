@@ -1,4 +1,10 @@
-// Flattens Zigbee2MQTT `exposes` definitions into individual properties.
+// SynBee's capability model (0008, 0028): what a device can do, as a flat list of properties, each readable and/or
+// writable, with its type (binary, numeric, enum, text, composite…), range, step, unit, choices and endpoint. It is the
+// hub's own model: every device network adapter translates its devices into it (DeviceDefinition.capabilities in
+// ports.ts), and the feature modules (features/), commands, groups, rules, history and the UI work only on it. Its shape
+// follows Zigbee2MQTT's `exposes`, which it was taken from, so the Zigbee2MQTT adapter's translation
+// (adapters/zigbee2mqtt/exposes.ts) is a flattening; another network maps its own clusters or attributes onto the same
+// property names (state, brightness, color_temp, color, temperature, occupancy…) so the features recognise them.
 
 export interface ExposedProperty {
   property: string;
@@ -14,53 +20,12 @@ export interface ExposedProperty {
   max?: number;
   unit?: string;
   endpoint?: string;
-  /** Zigbee2MQTT's grouping: device settings ('config') or technical readings ('diagnostic'); none for main controls. */
+  /** Device settings ('config') or technical readings ('diagnostic'); none for main controls. */
   category?: 'config' | 'diagnostic';
   /** Smallest change the device accepts, such as 0.5 for a thermostat setpoint. */
   step?: number;
-  /** Whether the hub can ask the device for its current value (Zigbee2MQTT's "get"). */
+  /** Whether the hub can ask the device for its current value (DeviceControl.refresh). */
   gettable?: boolean;
-}
-
-const PUBLISHED = 1;
-const SETTABLE = 2;
-const GETTABLE = 4;
-
-export function flattenExposes(exposes: unknown[] | undefined): ExposedProperty[] {
-  const out: ExposedProperty[] = [];
-  const walk = (items: unknown[], endpoint?: string) => {
-    for (const raw of items) {
-      if (!raw || typeof raw !== 'object') continue;
-      const e = raw as Record<string, unknown>;
-      const ep = typeof e.endpoint === 'string' ? e.endpoint : endpoint;
-      if (Array.isArray(e.features) && e.type !== 'composite') {
-        walk(e.features, ep);
-        continue;
-      }
-      if (typeof e.property !== 'string') continue;
-      const access = typeof e.access === 'number' ? e.access : 0;
-      out.push({
-        property: e.property,
-        name: typeof e.name === 'string' ? e.name : e.property,
-        type: String(e.type),
-        readable: (access & PUBLISHED) !== 0,
-        writable: (access & SETTABLE) !== 0,
-        ...(Array.isArray(e.values) ? { values: e.values.map(String) } : {}),
-        ...('value_on' in e ? { valueOn: e.value_on } : {}),
-        ...('value_off' in e ? { valueOff: e.value_off } : {}),
-        ...('value_toggle' in e ? { valueToggle: e.value_toggle } : {}),
-        ...(typeof e.value_min === 'number' ? { min: e.value_min } : {}),
-        ...(typeof e.value_max === 'number' ? { max: e.value_max } : {}),
-        ...(typeof e.unit === 'string' ? { unit: e.unit } : {}),
-        ...(ep ? { endpoint: ep } : {}),
-        ...(e.category === 'config' || e.category === 'diagnostic' ? { category: e.category } : {}),
-        ...(typeof e.value_step === 'number' && e.value_step > 0 ? { step: e.value_step } : {}),
-        ...((access & GETTABLE) !== 0 ? { gettable: true } : {}),
-      });
-    }
-  };
-  walk(exposes ?? []);
-  return out;
 }
 
 /** Whether a value lies on the device's steps from `base`, allowing for floating-point error. */

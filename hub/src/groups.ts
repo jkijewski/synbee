@@ -80,9 +80,9 @@ export class LightGroups {
     const registry = new Devices(this.db);
     const names = registry.names();
     const known = this.zigbee?.groups().length ? this.zigbee.knownDevices() : [];
-    const member = (m: { ieee_address: string; endpoint: number }): GroupMember => {
-      const ieee = m.ieee_address.toLowerCase();
-      const device = known.find((d) => d.ieee_address.toLowerCase() === ieee);
+    const member = (m: { deviceId: string; endpoint: number }): GroupMember => {
+      const ieee = m.deviceId.toLowerCase();
+      const device = known.find((d) => d.id.toLowerCase() === ieee);
       const channel = memberChannel(device, m.endpoint);
       return {
         ieee,
@@ -100,7 +100,7 @@ export class LightGroups {
         id: r.id,
         name: r.name,
         created: Boolean(z),
-        z2mName: z?.friendly_name ?? null,
+        z2mName: z?.name ?? null,
         members: (z?.members ?? []).map(member),
         note: r.note,
         plannedMembers: (JSON.parse(r.planned_members) as string[]).map((ieee) => ({ ieee, name: names.get(ieee) })),
@@ -155,13 +155,13 @@ export class LightGroups {
     }
     let z;
     try {
-      z = await this.zigbee.createGroup(name, members);
+      z = await this.zigbee.createGroup(name, members.map((m) => ({ deviceId: m.ieee, endpoint: m.endpoint })));
     } catch (err) {
       throw new GroupError((err as Error).message, err instanceof CommandError ? err.status : 502);
     }
     if (id === undefined) id = Number(this.db.prepare('INSERT INTO light_groups (name, z2m_id) VALUES (?, ?)').run(name, z.id).lastInsertRowid);
     else this.db.prepare('UPDATE light_groups SET z2m_id = ? WHERE id = ?').run(z.id, id);
-    return { id, name, created: true, z2mName: z.friendly_name, members, note: '', plannedMembers: [], properties: [] };
+    return { id, name, created: true, z2mName: z.name, members, note: '', plannedMembers: [], properties: [] };
   }
 
   async setMembers(id: number, raw: unknown): Promise<void> {
@@ -175,7 +175,7 @@ export class LightGroups {
     const kept = new Set<(typeof current)[number]>();
     const toAdd: typeof wanted = [];
     for (const w of wanted) {
-      const matches = current.filter((m) => same(m.ieee_address, w.ieee) && (w.endpoint === undefined || m.endpoint === w.endpoint));
+      const matches = current.filter((m) => same(m.deviceId, w.ieee) && (w.endpoint === undefined || m.endpoint === w.endpoint));
       if (matches.length) for (const m of matches) kept.add(m);
       else if (!toAdd.some((a) => a.ieee === w.ieee && a.endpoint === w.endpoint)) toAdd.push(w);
     }
@@ -192,7 +192,7 @@ export class LightGroups {
     };
     const zigbee = this.zigbee;
     const groupId = row.z2m_id;
-    for (const m of current) if (!kept.has(m)) await attempt(m.ieee_address, () => zigbee.removeGroupMember(groupId, m.ieee_address, m.endpoint));
+    for (const m of current) if (!kept.has(m)) await attempt(m.deviceId, () => zigbee.removeGroupMember(groupId, m.deviceId, m.endpoint));
     for (const m of toAdd) await attempt(m.ieee, () => zigbee.addGroupMember(groupId, m.ieee, m.endpoint));
     if (failed.length) {
       throw new GroupError(`Not changed for ${failed.join('; ')}. The device has to be on and in range; try again when it is.`, 502);

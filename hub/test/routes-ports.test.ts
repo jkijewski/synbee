@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { openDatabase } from '../src/db.js';
 import { Devices } from '../src/devices.js';
 import { buildInternalServer } from '../src/server.js';
-import type { ZigbeeBridge } from '../src/zigbee.js';
+import type { ZigbeeBridge } from '../src/adapters/zigbee2mqtt/bridge.js';
 import { FakeDevices } from './fake-devices.js';
 import { signIn } from './helpers.js';
 

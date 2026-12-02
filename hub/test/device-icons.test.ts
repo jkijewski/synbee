@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
-import { autoIcon, SUGGESTED_ICONS, tuyaIcon } from '../src/device-icons.js';
+import { SUGGESTED_ICONS, tuyaIcon } from '../src/device-icons.js';
+import { autoIcon } from '../src/adapters/zigbee2mqtt/icons.js';
 import { openDatabase } from '../src/db.js';
 import { buildInternalServer } from '../src/server.js';
 import { sampleDevices } from '../src/sim/sample-devices.js';

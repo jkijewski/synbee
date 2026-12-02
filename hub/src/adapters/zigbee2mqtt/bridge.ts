@@ -1,20 +1,26 @@
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import mqtt, { type MqttClient } from 'mqtt';
-import type { Db } from './db.js';
-import { Devices } from './devices.js';
-import { normalisePress, type ButtonPress } from './buttons.js';
-import { flattenExposes, type ExposedProperty } from './exposes.js';
-import { checkValues, confirms, relativeKeys, TRANSITION, withLightOn } from './features/index.js';
-import type { LightMode } from './features/light-summary.js';
-import { fitLightValues, repeatable, supportsFade, withoutFade, withoutUnsupportedFade, z2mFriendlyName } from './device-kinds.js';
-import { CommandError, type DeviceControl, type DeviceEvents, type GroupControl, type Z2mDevice, type Z2mGroup } from './ports.js';
-import { groupProperties, memberValues } from './group-members.js';
+import type { Db } from '../../db.js';
+import { Devices } from '../../devices.js';
+import type { ButtonPress } from '../../button-press.js';
+import type { ExposedProperty } from '../../exposes.js';
+import { checkValues, confirms, relativeKeys, TRANSITION, withLightOn } from '../../features/index.js';
+import type { LightMode } from '../../features/light-summary.js';
+import { repeatable, withoutFade } from '../../device-kinds.js';
+import { CommandError, type Device, type DeviceControl, type DeviceEvents, type DeviceGroup, type GroupControl } from '../../ports.js';
+import { groupProperties, memberValues } from '../../group-members.js';
+import { normalisePress } from './buttons.js';
+import { fitLightValues, supportsFade, withoutUnsupportedFade, z2mFriendlyName } from './device-kinds.js';
+import { toDevice, toGroup } from './devices.js';
 import { driverFor } from './drivers/index.js';
+import type { Z2mDevice, Z2mGroup } from './wire.js';
 
-export { CommandError, type Z2mDevice, type Z2mGroup } from './ports.js';
+export { CommandError } from '../../ports.js';
+export type { Z2mDevice, Z2mGroup } from './wire.js';
 
-// Talks to Zigbee2MQTT over MQTT: keeps the device list in step with the registry and runs bridge requests.
+// The Zigbee2MQTT adapter's bridge (0028): talks to one Zigbee2MQTT over MQTT, keeps the device list in step with the
+// registry, runs bridge requests, and presents Zigbee2MQTT's devices and groups to the core as SynBee's (devices.ts).
 
 /** What the hub shows about Zigbee2MQTT and the coordinator. Never includes the network key or configuration. */
 export interface BridgeInfo {
@@ -46,8 +52,11 @@ const REOPEN_EVERY_MS = 240_000;
 export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupControl {
   private client: MqttClient | null = null;
   private pending = new Map<string, (msg: Record<string, unknown>) => void>();
+  /** Zigbee2MQTT's devices by lower-case IEEE address, and the same as SynBee's devices (`known`) for the core. */
   private devices = new Map<string, Z2mDevice>();
+  private known = new Map<string, Device>();
   private groupList: Z2mGroup[] = [];
+  private groupView: DeviceGroup[] = [];
   private pairingUntil = 0;
   /** The router devices join through while it is open, by IEEE address; null for anywhere in this network. */
   private pairingThrough: string | null = null;
@@ -119,12 +128,24 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
     this.client = null;
   }
 
-  knownDevices(): Z2mDevice[] {
-    return [...this.devices.values()];
+  knownDevices(): Device[] {
+    return [...this.known.values()];
   }
 
-  groups(): Z2mGroup[] {
-    return this.groupList;
+  groups(): DeviceGroup[] {
+    return this.groupView;
+  }
+
+  /** Takes over Zigbee2MQTT's device list, translated for the core once per change. */
+  private setDevices(devices: Map<string, Z2mDevice>): void {
+    this.devices = devices;
+    this.known = new Map([...devices].map(([key, d]) => [key, toDevice(d)]));
+  }
+
+  /** Takes over Zigbee2MQTT's group list (or a change to one of its groups), translated for the core. */
+  private setGroups(groups: Z2mGroup[]): void {
+    this.groupList = groups;
+    this.groupView = groups.map(toGroup);
   }
 
   bridgeInfo(): BridgeInfo | null {
@@ -164,8 +185,8 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
   }
 
   /** Devices that can let others join: routers (mains-powered lights, plugs, switches), not battery devices. */
-  routers(): Z2mDevice[] {
-    return this.knownDevices().filter((d) => d.type === 'Router');
+  routers(): Device[] {
+    return this.knownDevices().filter((d) => d.role === 'router');
   }
 
   private async openPairingUntil(until: number, through: string | null = null): Promise<ReturnType<ZigbeeBridge['pairingState']>> {
@@ -212,13 +233,13 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
   }
 
   /** Creates a Zigbee2MQTT group with the given members; the friendly name is the ASCII form of the display name. */
-  async createGroup(display: string, members: Array<{ ieee: string; endpoint?: number }>): Promise<Z2mGroup> {
+  async createGroup(display: string, members: Array<{ deviceId: string; endpoint?: number }>): Promise<DeviceGroup> {
     const id = Math.max(0, ...this.groupList.map((g) => g.id)) + 1;
     const friendlyName = z2mFriendlyName(display);
     if (this.groupList.some((g) => g.friendly_name === friendlyName)) throw new CommandError('A group with this name already exists', 409);
     await this.request('group/add', { friendly_name: friendlyName, id });
-    for (const m of members) await this.addGroupMember(id, m.ieee, m.endpoint);
-    return { id, friendly_name: friendlyName, members: members.map((m) => ({ ieee_address: m.ieee, endpoint: m.endpoint ?? 1 })) };
+    for (const m of members) await this.addGroupMember(id, m.deviceId, m.endpoint);
+    return { id, name: friendlyName, members: members.map((m) => ({ deviceId: m.deviceId, endpoint: m.endpoint ?? 1 })) };
   }
 
   async addGroupMember(group: number, ieee: string, endpoint?: number): Promise<void> {
@@ -245,12 +266,13 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
     if (this.groupList.some((x) => x !== g && x.friendly_name === to)) throw new CommandError('A group with this name already exists', 409);
     const reply = await this.request('group/rename', { from: g.friendly_name, to });
     g.friendly_name = typeof reply.to === 'string' && reply.to ? reply.to : to;
+    this.setGroups(this.groupList);
   }
 
   /** Properties a group can be set to: a light member's, else its first member's on/off (group-members.ts). */
   groupProperties(group: number): ExposedProperty[] {
     const g = this.groupList.find((x) => x.id === group);
-    return groupProperties((g?.members ?? []).map((m) => ({ device: this.devices.get(m.ieee_address.toLowerCase()), endpoint: m.endpoint })));
+    return groupProperties((g?.members ?? []).map((m) => ({ device: this.known.get(m.ieee_address.toLowerCase()), endpoint: m.endpoint })));
   }
 
   /**
@@ -266,7 +288,8 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
     if (problem) throw new CommandError(problem.replace('this can do', "this group's devices can do"), 400);
     const resolved = g.members.flatMap((m) => {
       const device = this.devices.get(m.ieee_address.toLowerCase());
-      return device ? [{ device, endpoint: m.endpoint }] : [];
+      const view = this.known.get(m.ieee_address.toLowerCase());
+      return device && view ? [{ device, view, endpoint: m.endpoint }] : [];
     });
     const members = resolved.map((m) => m.device);
     // Some devices (their driver says so, such as Tuya datapoint LED controllers) can't take colour or brightness as a
@@ -276,12 +299,12 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
       const stagger = Math.max(0, ...drivers.map((d) => d.memberStaggerMs ?? 0));
       const failed: string[] = [];
       // Each member takes only what it can do (memberValues): a white-only light no colour, a relay only on and off.
-      const own = (d: Z2mDevice, endpoint: number) => memberValues(d, endpoint, values);
+      const own = (d: Device, endpoint: number) => memberValues(d, endpoint, values);
       // All lights at once, each with its own paced messages (its driver's plan); a short stagger keeps their first
       // messages from leaving the coordinator at the same instant.
       await Promise.all(
-        resolved.map(async ({ device: d, endpoint }, i) => {
-          const mine = own(d, endpoint);
+        resolved.map(async ({ device: d, view, endpoint }, i) => {
+          const mine = own(view, endpoint);
           if (Object.keys(mine).every((k) => k === TRANSITION)) return;
           await new Promise((r) => setTimeout(r, i * stagger));
           await this.command(d.ieee_address, mine).catch((err: Error) => {
@@ -302,11 +325,11 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
     // the setting are switched on one by one before it.
     const on = sent.state;
     const settings = Object.keys(sent).filter((k) => k !== 'state' && k !== TRANSITION);
-    if (settings.length > 0 && on !== undefined && resolved.some((m) => Object.keys(memberValues(m.device, m.endpoint, sent)).length === 0)) {
+    if (settings.length > 0 && on !== undefined && resolved.some((m) => Object.keys(memberValues(m.view, m.endpoint, sent)).length === 0)) {
       const offState = props.find((p) => p.property === 'state')?.valueOff ?? 'OFF';
       if (on !== offState && !('brightness' in sent)) {
         for (const m of resolved) {
-          const mine = memberValues(m.device, m.endpoint, sent);
+          const mine = memberValues(m.view, m.endpoint, sent);
           if ('state' in mine && this.states.get(m.device.ieee_address.toLowerCase())?.state !== on) {
             await this.client.publishAsync(`${this.base}/${m.device.friendly_name}/set`, JSON.stringify({ state: on }), { qos: 1 });
           }
@@ -323,8 +346,8 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
     // accepts group membership; each one gets its part of the command sent to it, one message per device.
     const direct = new Map<string, { device: Z2mDevice; values: Record<string, unknown> }>();
     for (const m of resolved) {
-      if (m.device.type !== 'EndDevice') continue;
-      const mine = memberValues(m.device, m.endpoint, sent);
+      if (m.view.role !== 'end-device') continue;
+      const mine = memberValues(m.view, m.endpoint, sent);
       if (Object.keys(mine).length === 0) continue;
       const key = m.device.ieee_address.toLowerCase();
       direct.set(key, { device: m.device, values: { ...(direct.get(key)?.values ?? {}), ...mine } });
@@ -344,7 +367,7 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
     const device = this.devices.get(ieee.toLowerCase());
     if (!device) throw new CommandError('Unknown device', 404);
     if (!device.definition) throw new CommandError('Device is not recognised, so it has no controls', 409);
-    const props = flattenExposes(device.definition.exposes);
+    const props = this.known.get(ieee.toLowerCase())?.definition?.capabilities ?? [];
     // A colour, brightness or white temperature means "show me this", from a step as from the device page (0009).
     values = withLightOn(props, values);
     const problem = checkValues(props, values);
@@ -437,7 +460,7 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
     if (!this.client?.connected) throw new CommandError('Not connected to Zigbee2MQTT', 503);
     const device = this.devices.get(ieee.toLowerCase());
     if (!device?.definition) throw new CommandError('Unknown device', 404);
-    const gettable = new Set(flattenExposes(device.definition.exposes).filter((p) => p.gettable).map((p) => p.property));
+    const gettable = new Set((this.known.get(ieee.toLowerCase())?.definition?.capabilities ?? []).filter((p) => p.gettable).map((p) => p.property));
     const asked = properties.filter((p) => gettable.has(p));
     if (asked.length === 0) throw new CommandError('This device can only report changes; it cannot be asked', 400);
     const key = ieee.toLowerCase();
@@ -511,8 +534,8 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
     if (sub === 'bridge/devices' && Array.isArray(body)) {
       void this.syncDevices(body as Z2mDevice[]);
     } else if (sub === 'bridge/groups' && Array.isArray(body)) {
-      this.groupList = (body as Z2mGroup[]).filter((g) => g && typeof g.id === 'number');
-      this.emit('groups', this.groupList);
+      this.setGroups((body as Z2mGroup[]).filter((g) => g && typeof g.id === 'number'));
+      this.emit('groups', this.groups());
     } else if (sub === 'bridge/info' && body && typeof body === 'object') {
       this.onInfo(body as Record<string, unknown>);
     } else if (sub === 'bridge/event' && body && typeof body === 'object') {
@@ -544,7 +567,7 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
   private setAvailability(ieee: string, online: boolean): void {
     if (this.availability.get(ieee) !== online) {
       this.availability.set(ieee, online);
-      this.publish('availability', { ieee, online });
+      this.publish('availability', { deviceId: ieee, online });
     }
   }
 
@@ -626,16 +649,16 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
     for (const waiter of [...this.stateWaiters]) {
       if (waiter.ieee === ieee && waiter.check(state)) waiter.resolve();
     }
-    this.publish('state', { ieee, state, previous, changed });
+    this.publish('state', { deviceId: ieee, state, previous, changed });
     if (action !== undefined && action !== '') {
       const press: ButtonPress | null = normalisePress(device.definition?.model, action);
-      this.publish('button', { ieee, raw: action, ...(press ?? {}) });
+      this.publish('button', { deviceId: ieee, raw: action, ...(press ?? {}) });
     }
   }
 
   // Marks imported devices as joined (renaming them in Zigbee2MQTT to their imported name) and registers new ones.
   private async syncDevices(list: Z2mDevice[]): Promise<void> {
-    this.devices = new Map(list.filter((d) => d.type !== 'Coordinator').map((d) => [d.ieee_address.toLowerCase(), d]));
+    this.setDevices(new Map(list.filter((d) => d.type !== 'Coordinator').map((d) => [d.ieee_address.toLowerCase(), d])));
     // Availability that arrived under a name before this list did (a rename, a new device).
     for (const [ieee, d] of this.devices) {
       const online = this.availabilityByName.get(d.friendly_name);
@@ -655,7 +678,7 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
       if (!row) {
         registry.addPaired(ieee, device.friendly_name);
         this.noteJoined(ieee, device.friendly_name, false, device);
-        this.publish('device-joined', { ieee, name: device.friendly_name, imported: false });
+        this.publish('device-joined', { deviceId: ieee, name: device.friendly_name, imported: false });
       } else if (row.status === 'pending') {
         registry.markJoined(ieee);
         this.noteJoined(ieee, row.name, true, device);
@@ -667,7 +690,7 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
             this.emit('warning', `Could not rename ${ieee} to "${wanted}": ${(err as Error).message}`);
           }
         }
-        this.publish('device-joined', { ieee, name: row.name, imported: true });
+        this.publish('device-joined', { deviceId: ieee, name: row.name, imported: true });
       }
     }
     this.emit('devices', this.knownDevices());
@@ -690,7 +713,7 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
     const reply = await this.request('device/rename', { from: ieee, to });
     const name = typeof reply.to === 'string' && reply.to ? reply.to : to;
     const device = this.devices.get(ieee);
-    if (device) this.devices.set(ieee, { ...device, friendly_name: name });
+    if (device) this.setDevices(new Map(this.devices).set(ieee, { ...device, friendly_name: name }));
   }
 
   async interview(ieee: string): Promise<void> {

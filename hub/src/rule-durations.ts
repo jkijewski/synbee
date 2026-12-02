@@ -45,7 +45,7 @@ export class DurationTimers {
   onState(e: DeviceEvents['state']): void {
     for (const rule of this.deps.rules.enabled()) {
       rule.when.forEach((w, i) => {
-        if (w.type !== 'state' || w.forMinutes === undefined || w.device !== e.ieee || !(w.property in e.state)) return;
+        if (w.type !== 'state' || w.forMinutes === undefined || w.device !== e.deviceId || !(w.property in e.state)) return;
         const slot = String(i);
         const row = this.db.prepare('SELECT due_at FROM duration_timers WHERE rule_id = ? AND slot = ?').get(rule.id, slot) as { due_at: number } | undefined;
         if (!durationHolds(w, e.state[w.property])) {
@@ -55,7 +55,7 @@ export class DurationTimers {
         if (row) return;
         // Entering the state now, or (after a restart, when states are replayed) already in it since history says.
         const replayed = !(w.property in e.previous);
-        const known = replayed ? this.deps.since?.(e.ieee, w.property) : null;
+        const known = replayed ? this.deps.since?.(e.deviceId, w.property) : null;
         const start = known && known.value === e.state[w.property] ? known.since : this.deps.now();
         const due = start + w.forMinutes * 60_000;
         this.db.prepare('INSERT INTO duration_timers (rule_id, slot, due_at, trigger_text) VALUES (?, ?, ?, ?)').run(rule.id, slot, due, '');

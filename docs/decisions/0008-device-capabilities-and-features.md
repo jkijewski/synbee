@@ -7,6 +7,7 @@ Thousands of device types exist. SynBee must handle them without per-device code
 ## Decision
 
 - **No device list of its own.** The hub reads each device's definition and capabilities (`exposes`) from Zigbee2MQTT and re-reads them whenever Zigbee2MQTT publishes a change. Controls, action steps and rule choices are built from them. Unrecognised devices are marked, with their raw details, and can be asked to report their details again (Zigbee2MQTT's interview).
+- **The capability model is SynBee's own** (`hub/src/exposes.ts`): a flat list of properties taken from the shape of Zigbee2MQTT's `exposes`. The Zigbee2MQTT adapter flattens `exposes` into it; another device network's adapter translates its own descriptions into it ([0028](0028-device-networks-as-adapters.md)). The feature modules work only on it.
 - **One feature module per kind of property** (`hub/src/features/`). A module recognises its properties and owns:
   - how the raw value is shown (brightness 0–254 as %, white temperature as Kelvin, colour as a swatch);
   - the control, the read-only view, and the editor used in actions and rules;

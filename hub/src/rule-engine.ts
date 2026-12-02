@@ -9,7 +9,6 @@ import type { DeviceControl, DeviceEvents } from './ports.js';
 import { RuleDescriber } from './rule-describe.js';
 import { buttonTrigger, conditionHoldsFor, evaluateCondition, stateTrigger, timeTrigger } from './rule-match.js';
 import { DurationTimers } from './rule-durations.js';
-import { flattenExposes } from './exposes.js';
 import { memberIsOn } from './group-members.js';
 import { describeValue } from './features/describe.js';
 import { inUnit, temperatureUnit } from './units.js';
@@ -329,7 +328,7 @@ export class RuleEngine {
       (ieee, property) => this.deps.zigbee?.deviceState(ieee)?.[property],
       this.now(),
       (sc, minutes) => {
-        const prop = flattenExposes(this.deps.zigbee?.knownDevices().find((d) => d.ieee_address.toLowerCase() === sc.device)?.definition?.exposes).find((p) => p.property === sc.property);
+        const prop = (this.deps.zigbee?.knownDevices().find((d) => d.id.toLowerCase() === sc.device)?.definition?.capabilities ?? []).find((p) => p.property === sc.property);
         const decode = (n: number) => (prop?.type === 'binary' ? (n === 1 ? (prop.valueOn ?? true) : (prop.valueOff ?? false)) : n);
         return this.deps.history?.heldFor(sc.device, sc.property, minutes, (v) => conditionHoldsFor(sc, v), decode, this.now().getTime()) ?? false;
       },
@@ -354,7 +353,7 @@ export class RuleEngine {
 
   /** A device value in words ("Open", "21.4 °C"), or as it is. */
   private valueWords(ieee: string, property: string, value: unknown): string {
-    const prop = flattenExposes(this.deps.zigbee?.knownDevices().find((d) => d.ieee_address.toLowerCase() === ieee)?.definition?.exposes).find((p) => p.property === property);
+    const prop = (this.deps.zigbee?.knownDevices().find((d) => d.id.toLowerCase() === ieee)?.definition?.capabilities ?? []).find((p) => p.property === property);
     return inUnit((prop ? describeValue(prop, value) : null) ?? String(value), temperatureUnit(this.db));
   }
 
@@ -477,7 +476,7 @@ export class RuleEngine {
     const { zigbee } = this.deps;
     if (!group || !zigbee) return [];
     const known = zigbee.knownDevices();
-    return group.members.map((m) => memberIsOn(known.find((d) => d.ieee_address.toLowerCase() === m.ieee), m.endpoint, zigbee.deviceState(m.ieee) ?? {}));
+    return group.members.map((m) => memberIsOn(known.find((d) => d.id.toLowerCase() === m.ieee), m.endpoint, zigbee.deviceState(m.ieee) ?? {}));
   }
 
   /** A timer step that ran out: does its step and records it as a run of the rule. */

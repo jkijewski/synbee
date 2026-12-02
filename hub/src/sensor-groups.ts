@@ -1,6 +1,6 @@
 import type { Db } from './db.js';
 import { Devices } from './devices.js';
-import { flattenExposes, type ExposedProperty } from './exposes.js';
+import type { ExposedProperty } from './exposes.js';
 import type { DeviceControl } from './ports.js';
 
 // Sensor groups (plan: checks and alerts): a named set of yes/no sensors of one kind, such as all windows, read as
@@ -137,7 +137,7 @@ export class SensorGroups {
   }
 
   private prop(ieee: string, property: string): ExposedProperty | undefined {
-    return flattenExposes(this.control?.knownDevices().find((d) => d.ieee_address.toLowerCase() === ieee)?.definition?.exposes).find((p) => p.property === property);
+    return (this.control?.knownDevices().find((d) => d.id.toLowerCase() === ieee)?.definition?.capabilities ?? []).find((p) => p.property === property);
   }
 
   /** The group's state now, in words. */

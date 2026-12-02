@@ -8,7 +8,7 @@ import { GATEWAY_GRACE_MS, watchDevices } from '../src/device-watchers.js';
 import { History } from '../src/history.js';
 import { Notifications } from '../src/notifications.js';
 import { startSimulator, type Simulator } from '../src/sim/simulator.js';
-import { ZigbeeBridge } from '../src/zigbee.js';
+import { ZigbeeBridge } from '../src/adapters/zigbee2mqtt/bridge.js';
 import { FakeDevices } from './fake-devices.js';
 
 // The gateway's connection, shown in the header and the attention list, and notified when it stays lost.

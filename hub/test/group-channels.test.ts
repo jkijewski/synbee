@@ -14,14 +14,15 @@ import {
   memberWords,
 } from '../src/group-members.js';
 import { LightGroups } from '../src/groups.js';
-import type { Z2mDevice } from '../src/ports.js';
 import { RuleEngine } from '../src/rule-engine.js';
 import { Rooms } from '../src/rooms.js';
 import { Rules } from '../src/rules.js';
 import { buildInternalServer } from '../src/server.js';
 import { sampleBulbs, sampleDevices, sampleSensors } from '../src/sim/sample-devices.js';
 import { startSimulator, type Simulator } from '../src/sim/simulator.js';
-import { ZigbeeBridge } from '../src/zigbee.js';
+import { ZigbeeBridge } from '../src/adapters/zigbee2mqtt/bridge.js';
+import { toDevice } from '../src/adapters/zigbee2mqtt/devices.js';
+import type { Z2mDevice } from '../src/adapters/zigbee2mqtt/wire.js';
 import { FakeDevices } from './fake-devices.js';
 import { signIn } from './helpers.js';
 
@@ -30,16 +31,17 @@ import { signIn } from './helpers.js';
 const SWITCH = '0xa4c1380000000001'; // "biurko robocze": channels l1, l2, l3 on endpoints 1, 2, 3
 const BULB = '0x60a423fffe000001';
 const PLUG = '0x00158d0000000106';
-const LOCK = sampleSensors.find((d) => d.friendly_name === 'front_lock')!;
-const all = [...sampleDevices, ...sampleBulbs, ...sampleSensors] as unknown as Z2mDevice[];
-const dev = (ieee: string) => all.find((d) => d.ieee_address === ieee)!;
-const light = (ieee: string, features: unknown[]): Z2mDevice => ({
-  ieee_address: ieee,
-  friendly_name: ieee,
-  type: 'Router',
-  supported: true,
-  definition: { model: 'X', vendor: 'X', description: 'X', exposes: [{ type: 'light', features }], options: [] },
-});
+const LOCK = toDevice(sampleSensors.find((d) => d.friendly_name === 'front_lock')!);
+const all = ([...sampleDevices, ...sampleBulbs, ...sampleSensors] as Z2mDevice[]).map(toDevice);
+const dev = (ieee: string) => all.find((d) => d.id === ieee)!;
+const light = (ieee: string, features: unknown[]) =>
+  toDevice({
+    ieee_address: ieee,
+    friendly_name: ieee,
+    type: 'Router',
+    supported: true,
+    definition: { model: 'X', vendor: 'X', description: 'X', exposes: [{ type: 'light', features }], options: [] },
+  });
 const STATE = { type: 'binary', name: 'state', property: 'state', access: 7, value_on: 'ON', value_off: 'OFF', value_toggle: 'TOGGLE' };
 const BRIGHTNESS = { type: 'numeric', name: 'brightness', property: 'brightness', access: 7, value_min: 0, value_max: 254 };
 /** An on/off-only light, a dimmable white one, and one with a wider brightness range. */
@@ -57,7 +59,7 @@ describe('what a light group can hold (pure)', () => {
     expect(groupChoices(dev(BULB))).toEqual([{ ieee: BULB, kind: 'light' }]);
     expect(groupChoices(dev(PLUG))).toEqual([{ ieee: PLUG, kind: 'switch' }]);
     // A lock's state is not an on/off; a remote has none.
-    expect(groupChoices(LOCK as unknown as Z2mDevice)).toEqual([]);
+    expect(groupChoices(LOCK)).toEqual([]);
     expect(groupChoices(dev('0xa4c1380000000002'))).toEqual([]);
   });
 
@@ -117,7 +119,7 @@ describe('a group of switch channels, with the port fake', () => {
     const db = openDatabase(':memory:');
     const fake = new FakeDevices();
     const devices = new Devices(db);
-    for (const d of fake.knownDevices()) devices.addPaired(d.ieee_address, d.friendly_name);
+    for (const d of fake.knownDevices()) devices.addPaired(d.id, d.name);
     devices.setLabels(SWITCH, { l1: 'spot', l2: 'LED', l3: 'regał' });
     const groups = new LightGroups(db, fake);
     const actions = new Actions(db, fake, groups);
@@ -146,10 +148,10 @@ describe('a group of switch channels, with the port fake', () => {
     await groups.setMembers(g.id, [{ ieee: SWITCH, endpoint: 1 }, { ieee: SWITCH, endpoint: 3 }]);
     expect(fake.groups()[0]!.members.map((m) => m.endpoint)).toEqual([1, 3]);
     await groups.setMembers(g.id, [{ ieee: SWITCH, endpoint: 1 }, { ieee: SWITCH, endpoint: 3 }, { ieee: SWITCH, endpoint: 2 }, { ieee: BULB }]);
-    expect(fake.groups()[0]!.members.map((m) => `${m.ieee_address}/${m.endpoint}`)).toEqual([`${SWITCH}/1`, `${SWITCH}/3`, `${SWITCH}/2`, `${BULB}/1`]);
+    expect(fake.groups()[0]!.members.map((m) => `${m.deviceId}/${m.endpoint}`)).toEqual([`${SWITCH}/1`, `${SWITCH}/3`, `${SWITCH}/2`, `${BULB}/1`]);
     // A whole light without an endpoint stays, whatever endpoint it joined with.
     await groups.setMembers(g.id, [{ ieee: SWITCH, endpoint: 2 }, { ieee: BULB }]);
-    expect(fake.groups()[0]!.members.map((m) => `${m.ieee_address}/${m.endpoint}`)).toEqual([`${SWITCH}/2`, `${BULB}/1`]);
+    expect(fake.groups()[0]!.members.map((m) => `${m.deviceId}/${m.endpoint}`)).toEqual([`${SWITCH}/2`, `${BULB}/1`]);
   });
 
   it('decides a rule by the channels, and shows the group and its actions in words', async () => {

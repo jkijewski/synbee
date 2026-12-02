@@ -1,5 +1,4 @@
 import type { Devices } from './devices.js';
-import { flattenExposes } from './exposes.js';
 import { attentionFor, featureFor, wordFor } from './features/index.js';
 import type { GatewayWebStatus } from './gateway-web.js';
 import type { DeviceControl } from './ports.js';
@@ -28,9 +27,9 @@ export function attentionList(devices: Devices, control: DeviceControl | undefin
       items.push({ ieee: row.ieee, name: row.name, level: 'warning', what: 'Offline' });
       continue;
     }
-    const z = control.knownDevices().find((d) => d.ieee_address.toLowerCase() === row.ieee);
+    const z = control.knownDevices().find((d) => d.id.toLowerCase() === row.ieee);
     const state = control.deviceState(row.ieee) ?? {};
-    for (const prop of flattenExposes(z?.definition?.exposes)) {
+    for (const prop of z?.definition?.capabilities ?? []) {
       const value = state[prop.property];
       const level = attentionFor(prop, value);
       if (!level) continue;

@@ -12,7 +12,7 @@ export function registerGroupRoutes(app: FastifyInstance, ctx: RouteContext): vo
     if (!control) return null;
     const known = control.knownDevices();
     return groupWords(
-      members.map((m) => memberWords(known.find((x) => x.ieee_address.toLowerCase() === m.ieee), m.endpoint, control.deviceState(m.ieee) ?? {}, control.lightMode(m.ieee))),
+      members.map((m) => memberWords(known.find((x) => x.id.toLowerCase() === m.ieee), m.endpoint, control.deviceState(m.ieee) ?? {}, control.lightMode(m.ieee))),
     );
   };
   const groupReply = async <T>(reply: FastifyReply, fn: () => T | Promise<T>) => {
@@ -29,7 +29,7 @@ export function registerGroupRoutes(app: FastifyInstance, ctx: RouteContext): vo
     const known = control?.knownDevices() ?? [];
     return devices.list().flatMap((d) => {
       const labels = labelsOf(d.ieee);
-      return groupChoices(known.find((x) => x.ieee_address.toLowerCase() === d.ieee)).map((c) => ({
+      return groupChoices(known.find((x) => x.id.toLowerCase() === d.ieee)).map((c) => ({
         ...c,
         name: d.name,
         ...(c.channel ? { channelName: labels[c.channel] ?? c.channel } : {}),

@@ -23,7 +23,7 @@ function two() {
 describe('device sources', () => {
   it("lists every gateway's devices and sends each command to the gateway that knows the device", async () => {
     const { one, second, sources } = two();
-    expect(sources.knownDevices().map((d) => d.ieee_address)).toEqual([A, B]);
+    expect(sources.knownDevices().map((d) => d.id)).toEqual([A, B]);
     expect(sources.sourceOf(B)?.id).toBe(2);
     await sources.command(B, { state: 'ON' });
     expect(second.commands).toEqual([{ target: B, values: { state: 'ON' } }]);
@@ -35,7 +35,7 @@ describe('device sources', () => {
   it('passes on events, saying which gateway came and went', () => {
     const { one, second, sources } = two();
     const seen: unknown[] = [];
-    sources.on('state', (e) => seen.push(e.ieee));
+    sources.on('state', (e: { deviceId: string }) => seen.push(e.deviceId));
     sources.on('gateway', (e) => seen.push(e));
     one.report(A, { state: 'OFF' });
     second.setGateway(false);
@@ -45,19 +45,19 @@ describe('device sources', () => {
 
   it("keeps the first gateway's group ids, offsets the others, and splits a group across gateways", async () => {
     const { one, second, sources } = two();
-    const g = await sources.createGroup('bedroom', [{ ieee: A }, { ieee: B }]);
+    const g = await sources.createGroup('bedroom', [{ deviceId: A }, { deviceId: B }]);
     expect(g.id).toBe(1);
     expect(one.groups()).toHaveLength(1);
     expect(second.groups()).toHaveLength(1);
-    expect(sources.groups()).toEqual([{ id: 1, friendly_name: 'bedroom', members: [{ ieee_address: A, endpoint: 1 }, { ieee_address: B, endpoint: 1 }] }]);
+    expect(sources.groups()).toEqual([{ id: 1, name: 'bedroom', members: [{ deviceId: A, endpoint: 1 }, { deviceId: B, endpoint: 1 }] }]);
     await sources.groupCommand(g.id, { state: 'ON' });
     expect(sources.deviceState(A)?.state).toBe('ON');
     expect(sources.deviceState(B)?.state).toBe('ON');
-    const only = await sources.createGroup('garage', [{ ieee: B }]);
+    const only = await sources.createGroup('garage', [{ deviceId: B }]);
     expect(only.id).toBe(GROUP_SPAN + 2);
     await sources.removeGroup(g.id);
     expect(one.groups()).toHaveLength(0);
-    expect(second.groups().map((x) => x.friendly_name)).toEqual(['garage']);
+    expect(second.groups().map((x) => x.name)).toEqual(['garage']);
   });
 });
 
@@ -91,7 +91,7 @@ describe('gateway list and supervisor files', () => {
 describe('joining through a chosen device', () => {
   it('asks Zigbee2MQTT to let devices join only through that router, and keeps doing so', async () => {
     const { startSimulator } = await import('../src/sim/simulator.js');
-    const { ZigbeeBridge } = await import('../src/zigbee.js');
+    const { ZigbeeBridge } = await import('../src/adapters/zigbee2mqtt/bridge.js');
     const { openDatabase } = await import('../src/db.js');
     const sim = await startSimulator();
     const bridge = new ZigbeeBridge(openDatabase(':memory:'), sim.url, 'zigbee2mqtt', { windowSeconds: 1, reopenEveryMs: 200 });
@@ -100,10 +100,10 @@ describe('joining through a chosen device', () => {
     while (bridge.routers().length === 0 && Date.now() < end) await new Promise((r) => setTimeout(r, 20));
     const router = bridge.routers()[0]!;
     await expect(bridge.openPairing(60, '0x0000000000000009')).rejects.toThrow(/router/);
-    const state = await bridge.openPairing(3, router.ieee_address);
-    expect(state.through).toBe(router.ieee_address.toLowerCase());
+    const state = await bridge.openPairing(3, router.id);
+    expect(state.through).toBe(router.id.toLowerCase());
     await new Promise((r) => setTimeout(r, 500));
-    const asked = sim.permitJoinDevices.filter((d) => d === router.friendly_name);
+    const asked = sim.permitJoinDevices.filter((d) => d === router.name);
     expect(asked.length).toBeGreaterThanOrEqual(2);
     await bridge.closePairing();
     expect(bridge.pairingState().through).toBeNull();

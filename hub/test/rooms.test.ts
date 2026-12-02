@@ -6,7 +6,7 @@ import { openDatabase } from '../src/db.js';
 import { buildInternalServer } from '../src/server.js';
 import { startSimulator, type Simulator } from '../src/sim/simulator.js';
 import { sampleDevices, type SimDevice } from '../src/sim/sample-devices.js';
-import { ZigbeeBridge } from '../src/zigbee.js';
+import { ZigbeeBridge } from '../src/adapters/zigbee2mqtt/bridge.js';
 import { signIn } from './helpers.js';
 import { tuyaExport } from './fixtures-tuya-export.js';
 

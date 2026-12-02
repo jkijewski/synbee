@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flattenExposes } from '../src/exposes.js';
+import { flattenExposes } from '../src/adapters/zigbee2mqtt/exposes.js';
 import { colourName, isLight, lightSummary, summaryWords } from '../src/features/light-summary.js';
 import { sampleBulb, sampleWz5 } from '../src/sim/sample-devices.js';
 

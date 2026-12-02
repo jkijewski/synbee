@@ -5,7 +5,7 @@ import { LightGroups } from '../src/groups.js';
 import { buildInternalServer } from '../src/server.js';
 import { sampleBulbs, sampleDevices } from '../src/sim/sample-devices.js';
 import { startSimulator, type Simulator } from '../src/sim/simulator.js';
-import { ZigbeeBridge } from '../src/zigbee.js';
+import { ZigbeeBridge } from '../src/adapters/zigbee2mqtt/bridge.js';
 import { FakeDevices } from './fake-devices.js';
 import { signIn } from './helpers.js';
 

@@ -6,7 +6,7 @@ import { Auth, readCookie, SESSION_COOKIE } from './auth.js';
 import { HomeNetwork } from './network.js';
 import { HOME_NETWORKS_KEY, Settings } from './settings.js';
 import { Actions } from './actions.js';
-import { autoIcon, UNKNOWN_ICON } from './device-icons.js';
+import { UNKNOWN_ICON } from './device-icons.js';
 import { Devices } from './devices.js';
 import { LightGroups } from './groups.js';
 import { Rules } from './rules.js';
@@ -129,8 +129,8 @@ export function buildInternalServer(deps: InternalServerDeps): FastifyInstance {
     members: deps.members ?? new Members(db),
     iconOf: (ieee) => {
       const chosen = devices.icons(ieee);
-      const z = control?.knownDevices().find((d) => d.ieee_address.toLowerCase() === ieee);
-      const auto = autoIcon(z?.definition) ?? chosen.importIcon ?? UNKNOWN_ICON;
+      const z = control?.knownDevices().find((d) => d.id.toLowerCase() === ieee);
+      const auto = z?.definition?.icon ?? chosen.importIcon ?? UNKNOWN_ICON;
       return { icon: chosen.icon ?? auto, autoIcon: auto, iconChosen: Boolean(chosen.icon) };
     },
     labelsOf: (ieee) => devices.labels(ieee),

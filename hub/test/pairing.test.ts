@@ -5,7 +5,7 @@ import { signIn } from './helpers.js';
 import { sampleDevices, type SimDevice } from '../src/sim/sample-devices.js';
 import { startSimulator, type Simulator } from '../src/sim/simulator.js';
 import { importTuyaListing } from '../src/tuya-import.js';
-import { ZigbeeBridge } from '../src/zigbee.js';
+import { ZigbeeBridge } from '../src/adapters/zigbee2mqtt/bridge.js';
 import { listing } from './fixtures-tuya.js';
 
 let sim: Simulator | undefined;

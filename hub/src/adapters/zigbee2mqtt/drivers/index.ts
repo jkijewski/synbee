@@ -1,4 +1,4 @@
-import type { Z2mDevice } from '../ports.js';
+import type { Z2mDevice } from '../wire.js';
 import { defaultDriver } from './default.js';
 import { tuyaDatapointLight } from './tuya-datapoint-light.js';
 import { tuyaRemotes } from './tuya-remotes.js';

@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { normalisePress } from '../src/buttons.js';
+import { normalisePress } from '../src/adapters/zigbee2mqtt/buttons.js';
 import { openDatabase } from '../src/db.js';
-import { checkValue, flattenExposes } from '../src/exposes.js';
+import { checkValue } from '../src/exposes.js';
+import { flattenExposes } from '../src/adapters/zigbee2mqtt/exposes.js';
 import { buildInternalServer } from '../src/server.js';
 import { signIn } from './helpers.js';
 import { sampleDevices } from '../src/sim/sample-devices.js';
 import { startSimulator, type Simulator } from '../src/sim/simulator.js';
-import { ZigbeeBridge } from '../src/zigbee.js';
+import { ZigbeeBridge } from '../src/adapters/zigbee2mqtt/bridge.js';
 
 let sim: Simulator | undefined;
 let bridge: ZigbeeBridge | undefined;
@@ -102,8 +103,8 @@ describe('device state and commands', () => {
     await sim!.pressButton('Wireless Switch', 'scene_7');
     await until(() => presses.length === 2);
     expect(presses).toEqual([
-      { ieee: '0xa4c1380000000002', raw: '1_single', button: 1, press: 'single_click' },
-      { ieee: '0xa4c1380000000002', raw: 'scene_7' },
+      { deviceId: '0xa4c1380000000002', raw: '1_single', button: 1, press: 'single_click' },
+      { deviceId: '0xa4c1380000000002', raw: 'scene_7' },
     ]);
   });
 });
@@ -125,7 +126,7 @@ describe('device definitions', () => {
       .find((d) => d.ieee_address === SWITCH)!
       .definition!.exposes.push({ type: 'binary', name: 'child_lock', property: 'child_lock', access: 3, value_on: 'LOCK', value_off: 'UNLOCK' });
     await sim!.publishDevices(updated);
-    await until(() => flattenExposes(bridge!.knownDevices().find((d) => d.ieee_address === SWITCH)!.definition!.exposes).length === 5);
+    await until(() => bridge!.knownDevices().find((d) => d.id === SWITCH)!.definition!.capabilities.length === 5);
     const after = (await app.inject({ method: 'GET', url: `/api/devices/${SWITCH}` })).json();
     expect(after.properties.find((p: { property: string }) => p.property === 'child_lock')).toMatchObject({ writable: true, valueOn: 'LOCK' });
     expect(after.properties.find((p: { property: string }) => p.property === 'power_on_behavior')).toMatchObject({ type: 'enum', values: ['off', 'on', 'previous'] });

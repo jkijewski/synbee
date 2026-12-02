@@ -9,18 +9,18 @@ const DEV = '0xa4c1380000000002';
 describe('rule matching', () => {
   it('matches button presses by button and press, or by raw value', () => {
     const r = rule([{ type: 'button', device: DEV, button: 1, press: 'single_click' }]);
-    expect(buttonTrigger(r, { ieee: DEV, raw: '1_single', button: 1, press: 'single_click' })).toBeDefined();
-    expect(buttonTrigger(r, { ieee: DEV, raw: '1_double', button: 1, press: 'double_click' })).toBeUndefined();
-    expect(buttonTrigger(rule([{ type: 'button', device: DEV, raw: 'arrow_up' }]), { ieee: DEV, raw: 'arrow_up' })).toBeDefined();
+    expect(buttonTrigger(r, { deviceId: DEV, raw: '1_single', button: 1, press: 'single_click' })).toBeDefined();
+    expect(buttonTrigger(r, { deviceId: DEV, raw: '1_double', button: 1, press: 'double_click' })).toBeUndefined();
+    expect(buttonTrigger(rule([{ type: 'button', device: DEV, raw: 'arrow_up' }]), { deviceId: DEV, raw: 'arrow_up' })).toBeDefined();
   });
 
   it('matches state changes to a value and threshold crossings, not first reports', () => {
     const to = rule([{ type: 'state', device: DEV, property: 'state', to: 'ON' }]);
-    expect(stateTrigger(to, { ieee: DEV, state: { state: 'ON' }, previous: {}, changed: ['state'] })).toBeUndefined();
-    expect(stateTrigger(to, { ieee: DEV, state: { state: 'ON' }, previous: { state: 'OFF' }, changed: ['state'] })).toBeDefined();
+    expect(stateTrigger(to, { deviceId: DEV, state: { state: 'ON' }, previous: {}, changed: ['state'] })).toBeUndefined();
+    expect(stateTrigger(to, { deviceId: DEV, state: { state: 'ON' }, previous: { state: 'OFF' }, changed: ['state'] })).toBeDefined();
     const above = rule([{ type: 'state', device: DEV, property: 'temperature', above: 25 }]);
-    expect(stateTrigger(above, { ieee: DEV, state: { temperature: 26 }, previous: { temperature: 24 }, changed: ['temperature'] })).toBeDefined();
-    expect(stateTrigger(above, { ieee: DEV, state: { temperature: 27 }, previous: { temperature: 26 }, changed: ['temperature'] })).toBeUndefined();
+    expect(stateTrigger(above, { deviceId: DEV, state: { temperature: 26 }, previous: { temperature: 24 }, changed: ['temperature'] })).toBeDefined();
+    expect(stateTrigger(above, { deviceId: DEV, state: { temperature: 27 }, previous: { temperature: 26 }, changed: ['temperature'] })).toBeUndefined();
   });
 
   it('fires time events on their minute and weekday', () => {

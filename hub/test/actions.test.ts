@@ -3,7 +3,7 @@ import { Actions } from '../src/actions.js';
 import { openDatabase } from '../src/db.js';
 import { buildInternalServer } from '../src/server.js';
 import { startSimulator, type Simulator } from '../src/sim/simulator.js';
-import { ZigbeeBridge } from '../src/zigbee.js';
+import { ZigbeeBridge } from '../src/adapters/zigbee2mqtt/bridge.js';
 import { signIn } from './helpers.js';
 
 const SWITCH = '0xa4c1380000000001';

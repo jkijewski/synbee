@@ -1,10 +1,9 @@
 import type { Db } from './db.js';
 import type { Condition, Weekday } from './conditions.js';
 import { Devices } from './devices.js';
-import { flattenExposes } from './exposes.js';
 import { checkValues } from './features/index.js';
 import { checkValue } from './exposes.js';
-import { buttonEvents, type PressType } from './buttons.js';
+import type { PressType } from './button-press.js';
 import { Actions, stepReadiness, type Readiness } from './actions.js';
 import { LightGroups } from './groups.js';
 import { Checks } from './checks.js';
@@ -316,14 +315,14 @@ export function checkAgainstDevices(db: Db, zigbee: Pick<DeviceControl, 'knownDe
   const problems: string[] = [];
   const registry = new Devices(db);
   const known = (ieee: string) => registry.get(ieee) ?? undefined;
-  const z = (ieee: string) => zigbee?.knownDevices().find((d) => d.ieee_address.toLowerCase() === ieee);
+  const z = (ieee: string) => zigbee?.knownDevices().find((d) => d.id.toLowerCase() === ieee);
   const checkProperty = (where: string, ieee: string, prop: string, value?: unknown, mustWrite = false) => {
     const row = known(ieee);
     if (!row) return problems.push(`${where}: the device ${ieee} no longer exists`);
     const dev = z(ieee);
     // Devices still to move from Tuya can't be checked yet; their readiness says so.
     if (row.status !== 'joined' || !dev?.definition) return;
-    const p = flattenExposes(dev.definition.exposes).find((x) => x.property === prop);
+    const p = dev.definition.capabilities.find((x) => x.property === prop);
     if (!p) return problems.push(`${where}: ${row.name} has no "${prop}"`);
     if (mustWrite) {
       const err = checkValue(p, value);
@@ -337,7 +336,7 @@ export function checkAgainstDevices(db: Db, zigbee: Pick<DeviceControl, 'knownDe
       if (!row) return problems.push(`${where}: the device ${t.device} no longer exists`);
       const dev = z(t.device);
       if (row.status !== 'joined' || !dev?.definition) return;
-      const events = buttonEvents(dev.definition.model, dev.definition.exposes);
+      const events = dev.definition.events;
       if (events.length === 0) return problems.push(`${where}: ${row.name} reports no button presses`);
       const ok = t.raw !== undefined ? events.some((e) => e.raw === t.raw) : events.some((e) => e.button === t.button && e.press === t.press);
       if (!ok) problems.push(`${where}: ${row.name} has no ${t.raw ?? `button ${t.button} ${t.press}`}`);
@@ -365,7 +364,7 @@ export function checkAgainstDevices(db: Db, zigbee: Pick<DeviceControl, 'knownDe
       const dev = z(s.device);
       if (!row) problems.push(`${where}: the device ${s.device} no longer exists`);
       else if (row.status === 'joined' && dev?.definition) {
-        const problem = checkValues(flattenExposes(dev.definition.exposes), s.values);
+        const problem = checkValues(dev.definition.capabilities, s.values);
         if (problem) problems.push(`${where}: ${row.name}: ${problem}`);
       }
     }

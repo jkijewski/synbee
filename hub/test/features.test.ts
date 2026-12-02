@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { flattenExposes, type ExposedProperty } from '../src/exposes.js';
+import type { ExposedProperty } from '../src/exposes.js';
+import { flattenExposes } from '../src/adapters/zigbee2mqtt/exposes.js';
 import { checkValues, confirms, FEATURES, featureFor, onlyLightValues, relativeKeys, translateTuya, TYPICAL_LIGHT, withLightOn } from '../src/features/index.js';
 import { openDatabase } from '../src/db.js';
 import { LightGroups } from '../src/groups.js';
@@ -8,7 +9,7 @@ import { RuleEngine } from '../src/rule-engine.js';
 import { Rules } from '../src/rules.js';
 import { sampleBulb, sampleBulbs, sampleDevices } from '../src/sim/sample-devices.js';
 import { startSimulator, type Simulator } from '../src/sim/simulator.js';
-import { ZigbeeBridge } from '../src/zigbee.js';
+import { ZigbeeBridge } from '../src/adapters/zigbee2mqtt/bridge.js';
 
 const bulbProps = flattenExposes(sampleBulb('0x0000000000000001', 'b').definition!.exposes);
 const prop = (name: string) => bulbProps.find((p) => p.property === name)!;

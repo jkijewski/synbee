@@ -51,13 +51,13 @@ The hub is a modular monolith ([0015](decisions/0015-modular-monolith.md)): one 
 | Related items | `related.ts` | (read model) |
 
 - **Composition:** `index.ts` builds everything once. `server.ts` (web listener) registers the route files in `routes/`, one per area, which contain no SQL. `app-server.ts` is the app listener, with only the app API ([0021](decisions/0021-app-api.md)).
-- **Ports and adapters** (`ports.ts`, [0023](decisions/0023-device-sources.md)): `DeviceControl` and `GroupControl` are what modules need from devices; typed `DeviceEvents` (`state`, `button`, `availability`, `device-joined`, `gateway`) are how they hear from them. Each device source is an adapter: one Zigbee2MQTT bridge (`zigbee.ts`) per gateway, later Matter. The router (`device-sources.ts`) presents them as one to the core. Tests use `test/fake-devices.ts`.
+- **Ports and adapters** (`ports.ts`, [0023](decisions/0023-device-sources.md), [0028](decisions/0028-device-networks-as-adapters.md)): `DeviceControl` and `GroupControl` are what modules need from devices, in SynBee's own terms (`Device`, `DeviceGroup`); typed `DeviceEvents` (`state`, `button`, `availability`, `device-joined`, `gateway`) are how they hear from them. Each device network is an adapter folder in `adapters/`; each device source is one adapter instance: one Zigbee2MQTT bridge (`adapters/zigbee2mqtt/bridge.ts`) per gateway. The router (`device-sources.ts`) presents them as one to the core, which never imports an adapter. Tests use `test/fake-devices.ts`, and `test/second-network.test.ts` runs a made-up second network beside Zigbee.
+- **The Zigbee2MQTT adapter** (`adapters/zigbee2mqtt/`): the bridge, Zigbee2MQTT's wire types (`wire.ts`) and their translation into SynBee's devices and groups (`devices.ts`), `exposes` flattened into the capability model (`exposes.ts`), remote `action` values as presses (`buttons.ts`), icons (`icons.ts`), friendly names, fades and colour fitting (`device-kinds.ts`), and `drivers/`: one device driver per model or family that needs something of its own, such as Tuya datapoint LED controllers and Tuya remotes ([0009](decisions/0009-device-commands.md)). Only the composition root and gateway management (`gateway.ts`, `routes/gateway.ts`, `routes/context.ts`) use the bridge directly.
 - **Pure core,** shared with the web UI:
+  - `exposes.ts`: SynBee's capability model, which every adapter translates its devices into ([0008](decisions/0008-device-capabilities-and-features.md));
   - `features/`: one module per kind of device property ([0008](decisions/0008-device-capabilities-and-features.md));
-  - `exposes.ts`: reading Zigbee2MQTT's capability descriptions;
-  - `buttons.ts` and `button-press.ts`: remote button names;
-  - `device-kinds.ts`: friendly names, fades, colour fitting and safe retries ([0009](decisions/0009-device-commands.md));
-  - `drivers/`: one device driver per model or family that needs something of its own, such as Tuya datapoint LED controllers and Tuya remotes ([0009](decisions/0009-device-commands.md));
+  - `button-press.ts`: remote button and press names;
+  - `device-kinds.ts`: fades, colour conversion and safe retries ([0009](decisions/0009-device-commands.md));
   - `group-members.ts`: what a light group can hold (lights, switches, single channels of multi-channel switches), its controls, and each member's on/off and look ([0009](decisions/0009-device-commands.md));
   - `device-icons.ts`, `rule-match.ts` and `sun.ts` (sunrise and sunset, computed locally).
 - **Watchers** (`device-watchers.ts`) record history and energy from device events, notify about alarms and a lost gateway, and run the hourly roll-up.

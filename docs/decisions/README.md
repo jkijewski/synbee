@@ -31,3 +31,4 @@ Each record states one decision about how SynBee is built, as it is now: the con
 | 0025 | [Alerts leave the hub through Synology Chat](0025-alerts-through-synology-chat.md) |
 | 0026 | [SynBee's own Package Center source, static on GitHub](0026-package-source.md) |
 | 0027 | [End-device group members get their part of a group command directly](0027-end-device-group-members.md) |
+| 0028 | [Device networks as adapters](0028-device-networks-as-adapters.md) |

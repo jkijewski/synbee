@@ -1,7 +1,7 @@
 import type { Action } from './actions.js';
 import { inUnit, temperatureUnit } from './units.js';
 import type { Db } from './db.js';
-import { flattenExposes, type ExposedProperty } from './exposes.js';
+import type { ExposedProperty } from './exposes.js';
 import { actionState, stepMatches, type ActionState, type StepMatch } from './features/action-state.js';
 import { describeDevice, describeValue, type Reading } from './features/describe.js';
 import { Devices } from './devices.js';
@@ -37,8 +37,8 @@ export class DeviceViews {
   ) {}
 
   propsOf(ieee: string): ExposedProperty[] {
-    const z = this.control?.knownDevices().find((d) => d.ieee_address.toLowerCase() === ieee);
-    return flattenExposes(z?.definition?.exposes);
+    const z = this.control?.knownDevices().find((d) => d.id.toLowerCase() === ieee);
+    return z?.definition?.capabilities ?? [];
   }
 
   device(ieee: string): DeviceView {
@@ -92,7 +92,7 @@ export class DeviceViews {
     return groupWords(
       members.map((m) =>
         memberWords(
-          known.find((d) => d.ieee_address.toLowerCase() === m.ieee),
+          known.find((d) => d.id.toLowerCase() === m.ieee),
           m.endpoint,
           this.control!.deviceState(m.ieee) ?? {},
           this.control!.lightMode(m.ieee),
@@ -107,7 +107,7 @@ export class DeviceViews {
     return (this.groups.get(groupId)?.members ?? []).map((m) => ({
       ieee: m.ieee,
       values: memberValues(
-        known.find((d) => d.ieee_address.toLowerCase() === m.ieee),
+        known.find((d) => d.id.toLowerCase() === m.ieee),
         m.endpoint,
         values,
       ),

@@ -1,11 +1,8 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { Checks } from '../checks.js';
 import { SensorGroups } from '../sensor-groups.js';
-import { buttonEvents } from '../buttons.js';
-import { supportsFade } from '../device-kinds.js';
 import { LOCATION_KEY, Settings } from '../settings.js';
 import { sunTime, validLocation } from '../sun.js';
-import { flattenExposes } from '../exposes.js';
 import { RuleError } from '../rules.js';
 import { idParam, type RouteContext } from './context.js';
 
@@ -83,7 +80,7 @@ export function registerRuleRoutes(app: FastifyInstance, ctx: RouteContext): voi
   app.get('/api/rule-choices', async () => {
     return {
       devices: devices.list().map((d) => {
-        const z = control?.knownDevices().find((x) => x.ieee_address.toLowerCase() === d.ieee);
+        const z = control?.knownDevices().find((x) => x.id.toLowerCase() === d.ieee);
         return {
           ieee: d.ieee,
           name: d.name,
@@ -91,10 +88,10 @@ export function registerRuleRoutes(app: FastifyInstance, ctx: RouteContext): voi
           room: d.room,
           icon: iconOf(d.ieee).icon,
           labels: labelsOf(d.ieee),
-          events: buttonEvents(z?.definition?.model, z?.definition?.exposes),
-          properties: flattenExposes(z?.definition?.exposes),
+          events: z?.definition?.events ?? [],
+          properties: z?.definition?.capabilities ?? [],
           // Whether a fade can go with its light settings (Zigbee2MQTT's transition option); unknown devices: yes.
-          fades: z ? supportsFade(z) : true,
+          fades: z ? (z.definition?.fades ?? false) : true,
         };
       }),
       groups: groups.list().map((g) => ({
@@ -103,8 +100,8 @@ export function registerRuleRoutes(app: FastifyInstance, ctx: RouteContext): voi
         created: g.created,
         properties: g.properties,
         fades: g.members.every((m) => {
-          const z = control?.knownDevices().find((x) => x.ieee_address.toLowerCase() === m.ieee);
-          return !z || supportsFade(z);
+          const z = control?.knownDevices().find((x) => x.id.toLowerCase() === m.ieee);
+          return !z || (z.definition?.fades ?? false);
         }),
       })),
       actions: actions.list().map((a) => ({ id: a.id, name: a.name })),

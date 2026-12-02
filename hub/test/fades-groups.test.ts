@@ -4,9 +4,9 @@ import { Devices } from '../src/devices.js';
 import { GroupError, LightGroups } from '../src/groups.js';
 import { sampleDevices, sampleFadingBulb, sampleWz5 } from '../src/sim/sample-devices.js';
 import { startSimulator, type Simulator } from '../src/sim/simulator.js';
-import { supportsFade } from '../src/device-kinds.js';
-import { driverFor, tuyaDatapointLight } from '../src/drivers/index.js';
-import { ZigbeeBridge } from '../src/zigbee.js';
+import { supportsFade } from '../src/adapters/zigbee2mqtt/device-kinds.js';
+import { driverFor, tuyaDatapointLight } from '../src/adapters/zigbee2mqtt/drivers/index.js';
+import { ZigbeeBridge } from '../src/adapters/zigbee2mqtt/bridge.js';
 
 // Seen on a real network with Skydance WZ5 LED controllers (TS0601): Zigbee2MQTT refuses a fade ("No converter
 // available for 'transition'") and colour as a group broadcast ("Not supported for groups").
@@ -55,26 +55,26 @@ describe('fades and groups by device capability', () => {
 
   it('sends a group of Tuya datapoint devices to each member, and other groups as one broadcast', async () => {
     const { sim, bridge } = await setup();
-    const wz5 = await bridge.createGroup('LED strips', [{ ieee: WZ5_A }, { ieee: WZ5_B }]);
+    const wz5 = await bridge.createGroup('LED strips', [{ deviceId: WZ5_A }, { deviceId: WZ5_B }]);
     await until(() => bridge.groups().some((g) => g.id === wz5.id && g.members.length === 2));
     await bridge.groupCommand(wz5.id, { color: { hex: '#ff0000' }, transition: 1 });
     // Hue and saturation, not hex, for these lights; "on" first, then the look.
     const red = { color: { hue: 359, saturation: 100 } }; // 0 would mean "keep" to their converter
     expect(sim.sets.filter((s) => s.name === 'wz5_a').map((s) => s.payload)).toEqual([{ state: 'ON' }, { color: { hue: 358, saturation: 100 } }, red]);
     expect(sim.sets.filter((s) => s.name === 'wz5_b').map((s) => s.payload)).toEqual([{ state: 'ON' }, { color: { hue: 358, saturation: 100 } }, red]);
-    expect(sim.sets.some((s) => s.name === wz5.friendly_name)).toBe(false);
-    const mixed = await bridge.createGroup('Bulbs', [{ ieee: BULB }]);
+    expect(sim.sets.some((s) => s.name === wz5.name)).toBe(false);
+    const mixed = await bridge.createGroup('Bulbs', [{ deviceId: BULB }]);
     await until(() => bridge.groups().some((g) => g.id === mixed.id && g.members.length === 1));
     await bridge.groupCommand(mixed.id, { state: 'OFF', transition: 1 });
-    await until(() => sim.sets.some((s) => s.name === mixed.friendly_name));
-    expect(sim.sets.find((s) => s.name === mixed.friendly_name)!.payload).toEqual({ state: 'OFF', transition: 1 });
+    await until(() => sim.sets.some((s) => s.name === mixed.name));
+    expect(sim.sets.find((s) => s.name === mixed.name)!.payload).toEqual({ state: 'OFF', transition: 1 });
   });
 
   it('switches lights on with a colour temperature from a step, for single lights and groups', async () => {
     const { sim, bridge } = await setup();
     await bridge.command(BULB, { color_temp: 370 });
     expect(sim.sets.find((s) => s.name === 'bulb')!.payload).toEqual({ state: 'ON', color_temp: 370 });
-    const g = await bridge.createGroup('Strips', [{ ieee: WZ5_A }, { ieee: WZ5_B }]);
+    const g = await bridge.createGroup('Strips', [{ deviceId: WZ5_A }, { deviceId: WZ5_B }]);
     await until(() => bridge.groups().some((x) => x.id === g.id && x.members.length === 2));
     await bridge.groupCommand(g.id, { color_temp: 370 });
     expect(sim.sets.filter((s) => s.name === 'wz5_a').map((s) => s.payload)).toEqual([{ state: 'ON' }, { color_temp: 369 }, { color_temp: 370 }]);
@@ -108,7 +108,7 @@ describe('fades and groups by device capability', () => {
 
   it('gives each member of a mixed Tuya group only what it can do, like a broadcast would', async () => {
     const { sim, bridge } = await setup();
-    const g = await bridge.createGroup('Mixed', [{ ieee: WZ5_A }, { ieee: BULB }]);
+    const g = await bridge.createGroup('Mixed', [{ deviceId: WZ5_A }, { deviceId: BULB }]);
     await until(() => bridge.groups().some((x) => x.id === g.id && x.members.length === 2));
     await bridge.groupCommand(g.id, { white_brightness: 100 });
     expect(sim.sets.filter((s) => s.name === 'wz5_a').map((s) => s.payload)).toEqual([{ state: 'ON' }, { white_brightness: 100 }]);
@@ -119,7 +119,7 @@ describe('fades and groups by device capability', () => {
     const { sim, bridge } = await setup();
     const db = openDatabase(':memory:');
     const devices = new Devices(db);
-    for (const d of bridge.knownDevices()) devices.addPaired(d.ieee_address, d.friendly_name);
+    for (const d of bridge.knownDevices()) devices.addPaired(d.id, d.name);
     const groups = new LightGroups(db, bridge);
     const g = await groups.create({ name: 'LED strips', members: [{ ieee: WZ5_A }] });
     await until(() => bridge.groups().some((x) => x.members.length === 1));
@@ -129,7 +129,7 @@ describe('fades and groups by device capability', () => {
     expect((err as GroupError).status).toBe(502);
     expect((err as GroupError).message).toMatch(/Not changed for wz5_b \(.*Delivery failed.*\)/);
     await until(() => (bridge.groups()[0]?.members.length ?? 0) === 2);
-    expect(bridge.groups()[0]!.members.map((m) => m.ieee_address).sort()).toEqual([WZ5_A, BULB].sort());
+    expect(bridge.groups()[0]!.members.map((m) => m.deviceId).sort()).toEqual([WZ5_A, BULB].sort());
     await groups.setMembers(g.id, [{ ieee: BULB }]);
     await until(() => bridge.groups()[0]!.members.length === 1);
   });

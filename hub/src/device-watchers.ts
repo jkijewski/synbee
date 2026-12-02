@@ -1,6 +1,5 @@
 import type { Devices } from './devices.js';
 import type { Energy } from './energy.js';
-import { flattenExposes } from './exposes.js';
 import { attentionFor, featureFor } from './features/index.js';
 import type { GatewayWebCheck } from './gateway-web.js';
 import type { History } from './history.js';
@@ -31,15 +30,15 @@ export const GATEWAY_GRACE_MS = 120_000;
 export function watchDevices(control: DeviceControl, deps: WatcherDeps): () => void {
   const now = deps.now ?? Date.now;
   const onState = (e: DeviceEvents['state']) => {
-    const z = control.knownDevices().find((d) => d.ieee_address.toLowerCase() === e.ieee);
-    const props = flattenExposes(z?.definition?.exposes);
+    const z = control.knownDevices().find((d) => d.id.toLowerCase() === e.deviceId);
+    const props = z?.definition?.capabilities ?? [];
     const at = now();
     try {
-      deps.history.record(e.ieee, props, e.state, e.changed, at);
+      deps.history.record(e.deviceId, props, e.state, e.changed, at);
       const energy = e.state.energy;
-      if (e.changed.includes('energy') && typeof energy === 'number' && props.some((p) => p.property === 'energy')) deps.energy.record(e.ieee, energy, at);
+      if (e.changed.includes('energy') && typeof energy === 'number' && props.some((p) => p.property === 'energy')) deps.energy.record(e.deviceId, energy, at);
     } catch (err) {
-      console.warn(`hub: could not record history for ${e.ieee}: ${(err as Error).message}`);
+      console.warn(`hub: could not record history for ${e.deviceId}: ${(err as Error).message}`);
     }
     if (!deps.notifications.settings().autoAlarms) return;
     for (const p of props) {
@@ -48,9 +47,9 @@ export function watchDevices(control: DeviceControl, deps: WatcherDeps): () => v
       // Only the start of an alarm; the first report after a restart is not a new alarm.
       if (level !== 'alarm' || !(p.property in e.previous) || attentionFor(p, e.previous[p.property]) === 'alarm') continue;
       const f = featureFor(p);
-      const name = deps.devices.get(e.ieee)?.name ?? e.ieee;
+      const name = deps.devices.get(e.deviceId)?.name ?? e.deviceId;
       const word = f.words?.on ?? String(e.state[p.property]);
-      deps.notifications.notify({ level: 'alarm', title: `${name}: ${f.label} ${word}`, ieee: e.ieee, dedupeKey: `alarm:${e.ieee}:${p.property}` });
+      deps.notifications.notify({ level: 'alarm', title: `${name}: ${f.label} ${word}`, ieee: e.deviceId, dedupeKey: `alarm:${e.deviceId}:${p.property}` });
     }
   };
   control.on('state', onState);

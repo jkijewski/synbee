@@ -4,7 +4,7 @@ import { buildAppServer } from '../src/app-server.js';
 import { openDatabase } from '../src/db.js';
 import { DeviceViews } from '../src/device-views.js';
 import { Devices } from '../src/devices.js';
-import { flattenExposes } from '../src/exposes.js';
+import { flattenExposes } from '../src/adapters/zigbee2mqtt/exposes.js';
 import { actionState, stepMatches } from '../src/features/action-state.js';
 import { describeDevice } from '../src/features/describe.js';
 import { LightGroups } from '../src/groups.js';
@@ -64,7 +64,7 @@ describe('app device state', () => {
     const db = openDatabase(':memory:');
     const fake = new FakeDevices();
     const devices = new Devices(db);
-    for (const d of fake.knownDevices()) devices.addPaired(d.ieee_address, d.friendly_name);
+    for (const d of fake.knownDevices()) devices.addPaired(d.id, d.name);
     const groups = new LightGroups(db, fake);
     const actions = new Actions(db, fake, groups);
     const rooms = new Rooms(db);

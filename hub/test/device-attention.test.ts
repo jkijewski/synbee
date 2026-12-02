@@ -2,13 +2,14 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { attentionList } from '../src/attention.js';
 import { openDatabase } from '../src/db.js';
 import { Devices } from '../src/devices.js';
-import { checkValue, flattenExposes } from '../src/exposes.js';
+import { checkValue } from '../src/exposes.js';
+import { flattenExposes } from '../src/adapters/zigbee2mqtt/exposes.js';
 import { confirmationFor, featureFor } from '../src/features/index.js';
 import { buildInternalServer } from '../src/server.js';
 import { sampleSensors, sampleSensorStates } from '../src/sim/sample-devices.js';
 import { sampleDevices } from '../src/sim/sample-devices.js';
 import { startSimulator, type Simulator } from '../src/sim/simulator.js';
-import { ZigbeeBridge } from '../src/zigbee.js';
+import { ZigbeeBridge } from '../src/adapters/zigbee2mqtt/bridge.js';
 import { FakeDevices } from './fake-devices.js';
 import { signIn } from './helpers.js';
 

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openDatabase } from '../src/db.js';
 import { Devices } from '../src/devices.js';
 import { Energy } from '../src/energy.js';
-import { flattenExposes } from '../src/exposes.js';
+import { flattenExposes } from '../src/adapters/zigbee2mqtt/exposes.js';
 import { History } from '../src/history.js';
 import { Notifications, MAX_PER_HOUR } from '../src/notifications.js';
 import { watchDevices } from '../src/device-watchers.js';
@@ -120,7 +120,7 @@ describe('device watchers', () => {
 describe('"for N minutes" rules', () => {
   function setup(db = openDatabase(':memory:'), fake = new FakeDevices()) {
     const devices = new Devices(db);
-    for (const d of fake.knownDevices()) if (!devices.exists(d.ieee_address)) devices.addPaired(d.ieee_address, d.friendly_name);
+    for (const d of fake.knownDevices()) if (!devices.exists(d.id)) devices.addPaired(d.id, d.name);
     const history = new History(db);
     const notifications = new Notifications(db, () => Date.now());
     const stop = watchDevices(fake, { devices, history, energy: new Energy(db), notifications });

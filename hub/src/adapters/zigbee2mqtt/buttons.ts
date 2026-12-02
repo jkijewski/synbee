@@ -1,9 +1,7 @@
-import type { ButtonPress, PressType } from './button-press.js';
+import type { ButtonEvent, ButtonPress, PressType } from '../../button-press.js';
 import { driverForModel } from './drivers/index.js';
 
-export type { ButtonPress, PressType } from './button-press.js';
-
-// Translates the raw `action` values remotes report into the hub's press names. Models whose values read differently
+// Translates the raw `action` values remotes report through Zigbee2MQTT into the hub's press names (button-press.ts). Models whose values read differently
 // get theirs from their driver (`drivers/`).
 
 const PRESS: Record<string, PressType> = {
@@ -16,14 +14,6 @@ const PRESS: Record<string, PressType> = {
   long: 'long_press',
   long_press: 'long_press',
 };
-
-export interface ButtonEvent {
-  /** The value Zigbee2MQTT reports. */
-  raw: string;
-  /** Set when the value maps to a button and press type; otherwise rules use the raw value. */
-  button?: number;
-  press?: PressType;
-}
 
 /** The button events a device can send, from its `action` values, for rule choices. */
 export function buttonEvents(model: string | undefined, exposes: unknown[] | undefined): ButtonEvent[] {

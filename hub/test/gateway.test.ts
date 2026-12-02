@@ -8,7 +8,7 @@ import { Coordinator } from '../src/coordinator.js';
 import { discoverCoordinators, Gateway } from '../src/gateway.js';
 import { buildInternalServer } from '../src/server.js';
 import { startSimulator, type Simulator } from '../src/sim/simulator.js';
-import { ZigbeeBridge } from '../src/zigbee.js';
+import { ZigbeeBridge } from '../src/adapters/zigbee2mqtt/bridge.js';
 import { signIn } from './helpers.js';
 // @ts-expect-error plain JavaScript module of the supervisor
 import { gatewaySettings, z2mEnv } from '../supervisor/z2m.mjs';

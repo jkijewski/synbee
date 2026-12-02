@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import makeMdns from 'multicast-dns';
 import { networkSuffix } from './networks.js';
-import type { ZigbeeBridge } from './zigbee.js';
+import type { ZigbeeBridge } from './adapters/zigbee2mqtt/bridge.js';
 
 // The Gateway page (0007): the Zigbee coordinator's settings, finding it on the network, and the network map.
 // SynBee never updates the coordinator's firmware; the owner does that in the coordinator's own web page.

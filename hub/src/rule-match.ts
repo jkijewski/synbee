@@ -12,14 +12,14 @@ export const DAY_NAMES = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export function buttonTrigger(rule: Rule, e: DeviceEvents['button']): Trigger | undefined {
   return rule.when.find(
-    (w) => w.type === 'button' && w.device === e.ieee && (w.raw !== undefined ? w.raw === e.raw : w.button === e.button && w.press === e.press),
+    (w) => w.type === 'button' && w.device === e.deviceId && (w.raw !== undefined ? w.raw === e.raw : w.button === e.button && w.press === e.press),
   );
 }
 
 export function stateTrigger(rule: Rule, e: DeviceEvents['state']): Trigger | undefined {
   return rule.when.find((w) => {
     // "For N minutes" events wait for their timer instead (rule-durations.ts).
-    if (w.type !== 'state' || w.forMinutes !== undefined || w.device !== e.ieee || !e.changed.includes(w.property)) return false;
+    if (w.type !== 'state' || w.forMinutes !== undefined || w.device !== e.deviceId || !e.changed.includes(w.property)) return false;
     // The first value seen after a start isn't a change; Zigbee2MQTT replays states when it starts.
     if (!(w.property in e.previous)) return false;
     const before = e.previous[w.property];

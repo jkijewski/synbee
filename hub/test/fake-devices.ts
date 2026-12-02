@@ -1,30 +1,32 @@
 import { EventEmitter } from 'node:events';
-import { normalisePress } from '../src/buttons.js';
-import { flattenExposes, type ExposedProperty } from '../src/exposes.js';
+import { normalisePress } from '../src/adapters/zigbee2mqtt/buttons.js';
+import { toDevice } from '../src/adapters/zigbee2mqtt/devices.js';
+import type { Z2mDevice } from '../src/adapters/zigbee2mqtt/wire.js';
+import type { ExposedProperty } from '../src/exposes.js';
 import { checkValues } from '../src/features/index.js';
 import { groupProperties, memberValues } from '../src/group-members.js';
-import { CommandError, type DeviceControl, type DeviceEvents, type GroupControl, type Z2mDevice, type Z2mGroup } from '../src/ports.js';
+import { CommandError, type Device, type DeviceControl, type DeviceEvents, type DeviceGroup, type GroupControl } from '../src/ports.js';
 import { sampleBulbs, sampleDevices, sampleSensors } from '../src/sim/sample-devices.js';
 
 // An in-memory stand-in for the Zigbee2MQTT bridge, implementing the device and group ports (0015), so modules can
-// be tested without MQTT or the simulator. Commands apply at once and report state like a real device would.
+// be tested without MQTT or the simulator. Its devices are the simulator's, as the Zigbee2MQTT adapter presents them. Commands apply at once and report state like a real device would.
 export class FakeDevices extends EventEmitter implements DeviceControl, GroupControl {
   readonly commands: Array<{ target: string | number; values: Record<string, unknown> }> = [];
-  private readonly devices: Z2mDevice[];
+  private readonly devices: Device[];
 
   /** With `only`, just those devices (by IEEE address): a second gateway in tests (0023). */
   constructor(only?: string[]) {
     super();
-    const all = [...sampleDevices, ...sampleBulbs, ...sampleSensors].filter((d) => d.type !== 'Coordinator') as unknown as Z2mDevice[];
-    this.devices = only ? all.filter((d) => only.includes(d.ieee_address)) : all;
+    const all = ([...sampleDevices, ...sampleBulbs, ...sampleSensors] as Z2mDevice[]).filter((d) => d.type !== 'Coordinator').map(toDevice);
+    this.devices = only ? all.filter((d) => only.includes(d.id)) : all;
   }
   private readonly states = new Map<string, Record<string, unknown>>();
-  private groupList: Z2mGroup[] = [];
+  private groupList: DeviceGroup[] = [];
 
   connected(): boolean {
     return true;
   }
-  knownDevices(): Z2mDevice[] {
+  knownDevices(): Device[] {
     return this.devices;
   }
   deviceState(ieee: string): Record<string, unknown> | undefined {
@@ -66,9 +68,9 @@ export class FakeDevices extends EventEmitter implements DeviceControl, GroupCon
   }
 
   async command(ieee: string, values: Record<string, unknown>): Promise<Record<string, unknown>> {
-    const d = this.devices.find((x) => x.ieee_address === ieee);
+    const d = this.devices.find((x) => x.id === ieee);
     if (!d?.definition) throw new CommandError('Unknown device', 404);
-    const problem = checkValues(flattenExposes(d.definition.exposes), values);
+    const problem = checkValues(d.definition.capabilities, values);
     if (problem) throw new CommandError(problem, 400);
     this.commands.push({ target: ieee, values });
     const previous = this.states.get(ieee) ?? {};
@@ -86,36 +88,36 @@ export class FakeDevices extends EventEmitter implements DeviceControl, GroupCon
     const previous = this.states.get(ieee) ?? {};
     this.states.set(ieee, state);
     const changed = Object.keys(state).filter((k) => JSON.stringify(state[k]) !== JSON.stringify(previous[k]));
-    this.publish('state', { ieee, state, previous, changed });
+    this.publish('state', { deviceId: ieee, state, previous, changed });
   }
 
   pressButton(ieee: string, raw: string): void {
-    const d = this.devices.find((x) => x.ieee_address === ieee);
-    this.publish('button', { ieee, raw, ...(normalisePress(d?.definition?.model, raw) ?? {}) });
+    const d = this.devices.find((x) => x.id === ieee);
+    this.publish('button', { deviceId: ieee, raw, ...(normalisePress(d?.definition?.model, raw) ?? {}) });
   }
 
   private publish<K extends keyof DeviceEvents>(event: K, payload: DeviceEvents[K]): void {
     this.emit(event, payload);
   }
 
-  groups(): Z2mGroup[] {
+  groups(): DeviceGroup[] {
     return this.groupList;
   }
   groupProperties(group: number): ExposedProperty[] {
     const g = this.groupList.find((x) => x.id === group);
-    return groupProperties((g?.members ?? []).map((m) => ({ device: this.devices.find((d) => d.ieee_address === m.ieee_address), endpoint: m.endpoint })));
+    return groupProperties((g?.members ?? []).map((m) => ({ device: this.devices.find((d) => d.id === m.deviceId), endpoint: m.endpoint })));
   }
-  async createGroup(display: string, members: Array<{ ieee: string; endpoint?: number }>): Promise<Z2mGroup> {
-    const g = { id: this.groupList.length + 1, friendly_name: display, members: members.map((m) => ({ ieee_address: m.ieee, endpoint: m.endpoint ?? 1 })) };
+  async createGroup(display: string, members: Array<{ deviceId: string; endpoint?: number }>): Promise<DeviceGroup> {
+    const g = { id: this.groupList.length + 1, name: display, members: members.map((m) => ({ deviceId: m.deviceId, endpoint: m.endpoint ?? 1 })) };
     this.groupList.push(g);
     return g;
   }
   async addGroupMember(group: number, ieee: string, endpoint = 1): Promise<void> {
-    this.groupList.find((g) => g.id === group)?.members.push({ ieee_address: ieee, endpoint });
+    this.groupList.find((g) => g.id === group)?.members.push({ deviceId: ieee, endpoint });
   }
   async removeGroupMember(group: number, ieee: string, endpoint?: number): Promise<void> {
     const g = this.groupList.find((x) => x.id === group);
-    if (g) g.members = g.members.filter((m) => !(m.ieee_address === ieee && (endpoint === undefined || m.endpoint === endpoint)));
+    if (g) g.members = g.members.filter((m) => !(m.deviceId === ieee && (endpoint === undefined || m.endpoint === endpoint)));
   }
   async removeGroup(group: number): Promise<void> {
     this.groupList = this.groupList.filter((g) => g.id !== group);
@@ -123,7 +125,7 @@ export class FakeDevices extends EventEmitter implements DeviceControl, GroupCon
   async renameGroup(group: number, display: string): Promise<void> {
     const g = this.groupList.find((x) => x.id === group);
     if (!g) throw new CommandError('Unknown group', 404);
-    g.friendly_name = display;
+    g.name = display;
   }
   async groupCommand(group: number, values: Record<string, unknown>): Promise<void> {
     const g = this.groupList.find((x) => x.id === group);
@@ -133,8 +135,8 @@ export class FakeDevices extends EventEmitter implements DeviceControl, GroupCon
     this.commands.push({ target: group, values });
     // Each member takes the broadcast as the real devices do: a switch channel its own on/off.
     for (const m of g.members) {
-      const mine = memberValues(this.devices.find((d) => d.ieee_address === m.ieee_address), m.endpoint, values);
-      if (Object.keys(mine).length) await this.command(m.ieee_address, mine);
+      const mine = memberValues(this.devices.find((d) => d.id === m.deviceId), m.endpoint, values);
+      if (Object.keys(mine).length) await this.command(m.deviceId, mine);
     }
   }
 }

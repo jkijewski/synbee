@@ -4,7 +4,7 @@ import { BackupError, sameIeee } from '../backup.js';
 import { CoordinatorError } from '../coordinator.js';
 import { discoverCoordinators, GatewayError } from '../gateway.js';
 import { tailLog } from '../logs.js';
-import { MAX_PAIRING_MINUTES, MAX_PAIRING_SECONDS } from '../zigbee.js';
+import { MAX_PAIRING_MINUTES, MAX_PAIRING_SECONDS } from '../adapters/zigbee2mqtt/bridge.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { snapshotWithoutSecrets } from '../db-files.js';
@@ -382,9 +382,9 @@ export function registerGatewayRoutes(app: FastifyInstance, ctx: RouteContext): 
   app.get('/api/pairing/routers', async () =>
     ctx.networks().flatMap((n) =>
       (n.zigbee?.routers() ?? []).map((d) => {
-        const ieee = d.ieee_address.toLowerCase();
+        const ieee = d.id.toLowerCase();
         const row = ctx.devices.get(ieee);
-        return { ieee, name: row?.name ?? d.friendly_name, network: n.id, online: n.zigbee?.isOnline(ieee) ?? null };
+        return { ieee, name: row?.name ?? d.name, network: n.id, online: n.zigbee?.isOnline(ieee) ?? null };
       }),
     ),
   );
@@ -394,7 +394,7 @@ export function registerGatewayRoutes(app: FastifyInstance, ctx: RouteContext): 
     // Joining through a chosen device: the gateway is the one that device is on.
     const through = typeof req.body?.through === 'string' && /^0x[0-9a-f]{16}$/i.test(req.body.through) ? req.body.through.toLowerCase() : null;
     try {
-      zigbee = through ? ctx.networks().find((n) => n.zigbee?.knownDevices().some((d) => d.ieee_address.toLowerCase() === through))?.zigbee : pick(req).zigbee;
+      zigbee = through ? ctx.networks().find((n) => n.zigbee?.knownDevices().some((d) => d.id.toLowerCase() === through))?.zigbee : pick(req).zigbee;
       if (through && !zigbee) return reply.code(404).send({ error: 'That device is not on any connected gateway' });
     } catch (err) {
       return reply.code(404).send({ error: (err as Error).message });

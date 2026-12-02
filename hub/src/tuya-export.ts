@@ -6,7 +6,7 @@ import { LightGroups } from './groups.js';
 import { Rules, type RuleStep, type Trigger } from './rules.js';
 import { Settings } from './settings.js';
 import { ieeeFromNodeId, importTuyaListing, type ImportResult } from './tuya-import.js';
-import type { PressType } from './buttons.js';
+import type { PressType } from './button-press.js';
 import { tuyaIcon } from './device-icons.js';
 import { translateTuya } from './features/index.js';
 

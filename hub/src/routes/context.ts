@@ -19,7 +19,7 @@ import type { Rules } from '../rules.js';
 import type { Energy } from '../energy.js';
 import type { History } from '../history.js';
 import type { Notifications } from '../notifications.js';
-import type { ZigbeeBridge } from '../zigbee.js';
+import type { ZigbeeBridge } from '../adapters/zigbee2mqtt/bridge.js';
 import type { DeviceControl, GroupControl } from '../ports.js';
 import type { CoordinatorBackup } from '../backup.js';
 import type { Coordinator } from '../coordinator.js';

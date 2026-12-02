@@ -88,7 +88,7 @@ describe('timer steps', () => {
   function setup(db = openDatabase(':memory:'), now = { t: Date.now() }) {
     const fake = new FakeDevices();
     const devices = new Devices(db);
-    for (const d of fake.knownDevices()) if (!devices.exists(d.ieee_address)) devices.addPaired(d.ieee_address, d.friendly_name);
+    for (const d of fake.knownDevices()) if (!devices.exists(d.id)) devices.addPaired(d.id, d.name);
     const groups = new LightGroups(db, fake);
     const actions = new Actions(db, fake, groups);
     const rules = new Rules(db, fake);
@@ -169,7 +169,7 @@ describe('light group status', () => {
     const db = openDatabase(':memory:');
     const fake = new FakeDevices();
     const devices = new Devices(db);
-    for (const d of fake.knownDevices()) devices.addPaired(d.ieee_address, d.friendly_name);
+    for (const d of fake.knownDevices()) devices.addPaired(d.id, d.name);
     const groups = new LightGroups(db, fake);
     const actions = new Actions(db, fake, groups);
     const rules = new Rules(db, fake);

@@ -1,12 +1,12 @@
 import mqtt from 'mqtt';
 import { afterEach, describe, expect, it } from 'vitest';
-import { buttonEvents, normalisePress } from '../src/buttons.js';
+import { buttonEvents, normalisePress } from '../src/adapters/zigbee2mqtt/buttons.js';
 import { openDatabase } from '../src/db.js';
 import { buildInternalServer } from '../src/server.js';
 import { sampleDevices, type SimDevice } from '../src/sim/sample-devices.js';
 import { startSimulator, type Simulator } from '../src/sim/simulator.js';
-import { z2mFriendlyName } from '../src/device-kinds.js';
-import { ZigbeeBridge } from '../src/zigbee.js';
+import { z2mFriendlyName } from '../src/adapters/zigbee2mqtt/device-kinds.js';
+import { ZigbeeBridge } from '../src/adapters/zigbee2mqtt/bridge.js';
 import { signIn } from './helpers.js';
 
 let sim: Simulator | undefined;
@@ -130,7 +130,7 @@ describe('status, availability and labels', () => {
     await new Promise((r) => setTimeout(r, 100));
     expect(bridge!.isOnline(SWITCH)).toBe(true);
     await sim!.publishDevices(sim!.devices.map((d) => (d.ieee_address === SWITCH ? { ...d, friendly_name: 'biurko_new' } : d)));
-    await until(() => bridge!.knownDevices().some((d) => d.friendly_name === 'biurko_new'));
+    await until(() => bridge!.knownDevices().some((d) => d.name === 'biurko_new'));
     expect(bridge!.isOnline(SWITCH)).toBe(true);
     await client.endAsync();
   });
@@ -140,11 +140,11 @@ describe('status, availability and labels', () => {
     const REMOTE = '0xa4c1380000000002';
     sim!.quietRenames = true;
     await bridge!.rename(REMOTE, 'Wyłącznik 3-pozycyjny salon');
-    const presses: Array<{ ieee: string; raw: unknown }> = [];
-    bridge!.on('button', (e: { ieee: string; raw: unknown }) => presses.push(e));
+    const presses: Array<{ deviceId: string; raw: unknown }> = [];
+    bridge!.on('button', (e: { deviceId: string; raw: unknown }) => presses.push(e));
     await sim!.pressButton('wylacznik_3_pozycyjny_salon', '1_single');
     await until(() => presses.length === 1);
-    expect(presses[0]).toMatchObject({ ieee: REMOTE, raw: '1_single', button: 1, press: 'single_click' });
+    expect(presses[0]).toMatchObject({ deviceId: REMOTE, raw: '1_single', button: 1, press: 'single_click' });
   });
 
   it('saves, shows and removes channel labels', async () => {

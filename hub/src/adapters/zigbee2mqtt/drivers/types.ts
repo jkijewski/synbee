@@ -1,9 +1,9 @@
-import type { ButtonPress } from '../button-press.js';
-import type { ExposedProperty } from '../exposes.js';
-import type { Z2mDevice } from '../ports.js';
+import type { ButtonPress } from '../../../button-press.js';
+import type { ExposedProperty } from '../../../exposes.js';
+import type { Z2mDevice } from '../wire.js';
 
-// What a device driver is: everything the hub does differently for one kind of device (one model, or one family that
-// behaves alike), kept out of the generic code. Pure: no MQTT or storage.
+// What a Zigbee2MQTT device driver is: everything the adapter does differently for one kind of Zigbee device (one
+// model, or one family that behaves alike), kept out of the generic code. Pure: no MQTT or storage.
 
 /** One message of a command, and how long to wait before sending it (ignored for the first message sent). */
 export interface CommandPart {

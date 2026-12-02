@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { hexToHs, repeatable, withoutUnsupportedFade, z2mFriendlyName } from '../src/device-kinds.js';
+import { hexToHs, repeatable } from '../src/device-kinds.js';
+import { withoutUnsupportedFade, z2mFriendlyName } from '../src/adapters/zigbee2mqtt/device-kinds.js';
 import { sampleFadingBulb, sampleWz5 } from '../src/sim/sample-devices.js';
 
 // The pure command rules (0009), without MQTT.

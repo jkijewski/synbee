@@ -7,7 +7,7 @@ import { openDatabase } from './db.js';
 import { buildInternalServer } from './server.js';
 import { Auth, takeWizardPassword } from './auth.js';
 import { moveDatabase, restoreFromShareCopy, SHARE_COPY, writeShareCopy } from './db-files.js';
-import { ZigbeeBridge } from './zigbee.js';
+import { ZigbeeBridge } from './adapters/zigbee2mqtt/bridge.js';
 import { DeviceSources } from './device-sources.js';
 import { Networks, networkSuffix, networkTopic } from './networks.js';
 import type { NetworkRuntime } from './routes/context.js';
@@ -29,7 +29,6 @@ import { Checks } from './checks.js';
 import { SensorGroups } from './sensor-groups.js';
 import { DeviceTiles } from './tiles.js';
 import { statusTiles } from './status-tiles.js';
-import { autoIcon } from './device-icons.js';
 import { watchDevices } from './device-watchers.js';
 import { GatewayWebCheck } from './gateway-web.js';
 import { GatewayLogins } from './gateway-hardening.js';
@@ -211,7 +210,7 @@ async function main(): Promise<void> {
         sensorGroups,
         checks,
         engine,
-        iconOf: (ieee) => new Devices(db).icons(ieee).icon ?? autoIcon(sources.knownDevices().find((d) => d.ieee_address.toLowerCase() === ieee)?.definition) ?? 'sensors',
+        iconOf: (ieee) => new Devices(db).icons(ieee).icon ?? sources.knownDevices().find((d) => d.id.toLowerCase() === ieee)?.definition?.icon ?? 'sensors',
       }),
   });
 

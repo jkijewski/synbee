@@ -2,19 +2,19 @@
  "packages": [
   {
    "package": "synbee",
-   "version": "1.1.1-0082",
+   "version": "1.2.0-0087",
    "dname": "SynBee",
    "desc": "SynBee is a private Zigbee hub on your NAS: add Zigbee switches, lights, sensors and remotes, group them by room, run actions and WHEN / IF / THEN automations, all without a vendor cloud. Needs a network Zigbee coordinator such as the SMLIGHT SLZB-06M. Bundles Node.js, Zigbee2MQTT 2.14.3 and an MQTT broker.",
-   "link": "https://github.com/jkijewski/synbee/releases/download/v1.1.1/synbee-1.1.1-0082-x86_64.spk",
-   "md5": "3a8edceda1461ca5cb6c454eb0fa7a9f",
-   "size": 72273920,
+   "link": "https://github.com/jkijewski/synbee/releases/download/v1.2.0/synbee-1.2.0-0087-x86_64.spk",
+   "md5": "539fae1a5ee0f43a27bed99ee3337fa0",
+   "size": 72284160,
    "thumbnail": [
-    "https://jkijewski.github.io/synbee/icons/synbee-1.1.1-0082-64.png",
-    "https://jkijewski.github.io/synbee/icons/synbee-1.1.1-0082-256.png"
+    "https://jkijewski.github.io/synbee/icons/synbee-1.2.0-0087-64.png",
+    "https://jkijewski.github.io/synbee/icons/synbee-1.2.0-0087-256.png"
    ],
    "thumbnail_retina": [
-    "https://jkijewski.github.io/synbee/icons/synbee-1.1.1-0082-256.png",
-    "https://jkijewski.github.io/synbee/icons/synbee-1.1.1-0082-256.png"
+    "https://jkijewski.github.io/synbee/icons/synbee-1.2.0-0087-256.png",
+    "https://jkijewski.github.io/synbee/icons/synbee-1.2.0-0087-256.png"
    ],
    "snapshot": [
     "https://jkijewski.github.io/synbee/screenshots/devices.png",
@@ -29,7 +29,7 @@
    "qstart": false,
    "deppkgs": null,
    "conflictpkgs": null,
-   "changelog": "Automations and actions that use a check or a sensor group are listed under the rooms of the devices behind it and the room it's shown in, instead of Not assigned",
+   "changelog": "Light groups hold switches, plugs and single channels of multi-channel switches, shown as device · channel; A light group offers everything its members can do, and each member takes only its part: a brightness dims only the lights that dim, a colour leaves plain lights and relays alone; Wall switches that are Zigbee end devices, such as the Aqara H1 without neutral, now switch with their light group; Edit a light group's name and members in one place; a renamed group keeps working in actions, automations and rooms; Guides for installing from SynBee's Package Center source and for setting up the gateway, from a new SLZB to SynBee connected",
    "maintainer": "Jacek Kijewski",
    "maintainer_url": "https://github.com/jkijewski/synbee",
    "distributor": "Jacek Kijewski",

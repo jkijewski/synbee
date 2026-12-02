@@ -2,19 +2,19 @@
  "packages": [
   {
    "package": "synbee",
-   "version": "1.2.0-0087",
+   "version": "1.2.1-0089",
    "dname": "SynBee",
    "desc": "SynBee is a private Zigbee hub on your NAS: add Zigbee switches, lights, sensors and remotes, group them by room, run actions and WHEN / IF / THEN automations, all without a vendor cloud. Needs a network Zigbee coordinator such as the SMLIGHT SLZB-06M. Bundles Node.js, Zigbee2MQTT 2.14.3 and an MQTT broker.",
-   "link": "https://github.com/jkijewski/synbee/releases/download/v1.2.0/synbee-1.2.0-0087-x86_64.spk",
-   "md5": "539fae1a5ee0f43a27bed99ee3337fa0",
-   "size": 72284160,
+   "link": "https://github.com/jkijewski/synbee/releases/download/v1.2.1/synbee-1.2.1-0089-x86_64.spk",
+   "md5": "6e2554c6105f51fcfa7f68cea26f8dcd",
+   "size": 72314880,
    "thumbnail": [
-    "https://jkijewski.github.io/synbee/icons/synbee-1.2.0-0087-64.png",
-    "https://jkijewski.github.io/synbee/icons/synbee-1.2.0-0087-256.png"
+    "https://jkijewski.github.io/synbee/icons/synbee-1.2.1-0089-64.png",
+    "https://jkijewski.github.io/synbee/icons/synbee-1.2.1-0089-256.png"
    ],
    "thumbnail_retina": [
-    "https://jkijewski.github.io/synbee/icons/synbee-1.2.0-0087-256.png",
-    "https://jkijewski.github.io/synbee/icons/synbee-1.2.0-0087-256.png"
+    "https://jkijewski.github.io/synbee/icons/synbee-1.2.1-0089-256.png",
+    "https://jkijewski.github.io/synbee/icons/synbee-1.2.1-0089-256.png"
    ],
    "snapshot": [
     "https://jkijewski.github.io/synbee/screenshots/devices.png",
@@ -29,7 +29,7 @@
    "qstart": false,
    "deppkgs": null,
    "conflictpkgs": null,
-   "changelog": "Light groups hold switches, plugs and single channels of multi-channel switches, shown as device · channel; A light group offers everything its members can do, and each member takes only its part: a brightness dims only the lights that dim, a colour leaves plain lights and relays alone; Wall switches that are Zigbee end devices, such as the Aqara H1 without neutral, now switch with their light group; Edit a light group's name and members in one place; a renamed group keeps working in actions, automations and rooms; Guides for installing from SynBee's Package Center source and for setting up the gateway, from a new SLZB to SynBee connected",
+   "changelog": "The web interface uses HTTPS with SynBee's own certificate; the browser warns once about it, and http:// addresses are sent on to https://; The admin password is set in the install wizard (and changed in the upgrade wizard), never by whoever opens a new hub first; The hub's database, with the password hash and the phones' keys, moved out of the shared folder into the package's own folder; the share gets a daily copy without secrets (hub-backup.db), which the wizard can restore; Home network means the NAS's own networks, plus any you add on the Status page; requests through a proxy count as from outside; Per app user, new actions and rooms are allowed or hidden until you allow them (hidden for new users); Synology Chat: the server's certificate is pinned when you save the webhook; The hub's certificate is renewed with the same key before it expires, so paired phones keep working; Updated a library (ws) with a security fix; Upgrading: the browser warns once about SynBee's own certificate on port 8090; accept it, and bookmark the https:// address; Upgrading: leave the password empty in the upgrade wizard to keep the current one; Upgrading: if you use SynBee from another subnet or VLAN at home, add it under Status → Home network",
    "maintainer": "Jacek Kijewski",
    "maintainer_url": "https://github.com/jkijewski/synbee",
    "distributor": "Jacek Kijewski",

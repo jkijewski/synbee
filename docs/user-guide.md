@@ -106,10 +106,10 @@ Here you see your Zigbee network: its address, firmware, radio channel and the n
 
 Do two things right after connecting:
 
-1. **Set the backup passphrase.** Under **NAS backup**, enter your admin password and a passphrase (at least 12 characters) twice, tick that you keep it outside the NAS, and save. From then on SynBee writes your Zigbee network, encrypted, into its shared folder every day, so a Hyper Backup of that folder brings your whole network back without pairing every device again. Keep the passphrase in a password manager or on paper: without it the backup is useless.
+1. **Set the backup passphrase.** Under **Include SynBee in your Synology backup**, enter your admin password and a passphrase (at least 12 characters) twice, tick that you keep it outside the NAS, and save. This doesn't back up the NAS; it makes SynBee part of the NAS backup you already run. From then on SynBee writes your Zigbee network, encrypted, into its shared folder every day, so a Hyper Backup of that folder brings your whole network back without pairing every device again. Keep the passphrase in a password manager or on paper: without it the backup is useless.
 2. **Make the gateway safe:** see [section 15](#15-keep-your-gateway-safe).
 
-You can also download one gateway's backup as a file, under **Coordinator backup → Download a copy**, to keep on your computer.
+You can also download one gateway's backup as a file, under **Download coordinator backup to your computer → Download a copy**, to keep on your computer.
 
 > **Only one program may use the gateway.** If anything else was connected to it (Home Assistant, another Zigbee2MQTT), switch that off first.
 
@@ -365,7 +365,7 @@ If SynBee loses the connection to the gateway, the Gateway light turns red, and 
 ![The Status page](images/guide/status.png)
 
 - **Your data** (devices, rooms, actions, automations, history) and **your Zigbee network** (encrypted with your backup passphrase, once you have set it on the Gateway page) are written into the shared folder you chose every day. Back it up with DSM's **Hyper Backup** like any other folder. To bring it back, see [Restoring from a backup](installation.md#restoring-from-a-backup).
-- **Updating SynBee:** Package Center lists a new version under **Installed → Available updates**. Check that the Gateway page's **NAS backup** was written recently, then choose **Update** next to SynBee. Everything is kept. Before changing anything, SynBee saves a copy of its database and of the Zigbee data; **Status → Upgrades and safety copies** lists them and explains how to go back.
+- **Updating SynBee:** Package Center lists a new version under **Installed → Available updates**. Check that the Gateway page's **Include SynBee in your Synology backup** was written recently, then choose **Update** next to SynBee. Everything is kept. Before changing anything, SynBee saves a copy of its database and of the Zigbee data; **Status → Upgrades and safety copies** lists them and explains how to go back.
 - **Location:** set your home's approximate location on the Status page, for sunrise and sunset automations.
 - **Units:** choose whether temperatures show in Celsius or Fahrenheit, in the app, its tiles and your notification texts.
 - **Logs:** if something misbehaves, the Status page shows the logs of SynBee and of the Zigbee radio, with keys and passwords hidden.

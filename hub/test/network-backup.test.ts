@@ -127,7 +127,7 @@ describe('NAS backup of the Zigbee network (0029)', () => {
     expect(nb.write()).toBe(true);
     expect(fs.existsSync(path.join(a.dataDir, NETWORK_BACKUP_FILE))).toBe(false);
     expect(nb.status()).toMatchObject({ passphraseSet: false, writtenAt: null });
-    expect(nb.status().warnings[0]).toMatch(/NAS backups don't include your Zigbee network yet/);
+    expect(nb.status().warnings[0]).toMatch(/Your Synology backup doesn't include SynBee's Zigbee network yet/);
     expect(() => writeNetworkBackup(a)).toThrow(/No backup passphrase/);
   });
 

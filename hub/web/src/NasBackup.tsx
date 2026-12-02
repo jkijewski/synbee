@@ -33,7 +33,7 @@ export function NasBackupWarning({ status }: { status: { passphraseSet: boolean;
         </p>
       ))}
       <p className="small mb-0">
-        <a href="#gateway">Gateway page → NAS backup</a>
+        <a href="#gateway">Gateway page → Include SynBee in your Synology backup</a>
       </p>
     </div>
   );
@@ -127,11 +127,11 @@ export function NasBackupPanel({ onRestored }: { onRestored?: () => void }) {
   if (!status) return null;
   return (
     <div className="card card-body mb-3">
-      <h2>NAS backup</h2>
+      <h2>Include SynBee in your Synology backup</h2>
       <p className="small">
-        Every day SynBee writes <code>{status.file}</code> into its data folder (the <code>synbee</code> folder of its shared folder), next to <code>hub-backup.db</code>: every
-        gateway's Zigbee network and the gateway settings, encrypted with a passphrase you choose. A Hyper Backup of that shared folder then brings back the whole hub,
-        Zigbee network included, without pairing devices again.
+        <strong>This is not a backup of your NAS.</strong> It lets the NAS backup you already run, such as Hyper Backup of SynBee's shared folder, also back up SynBee.
+        Every day SynBee saves an encrypted copy of its Zigbee network and gateway settings as <code>synbee/{status.file}</code> in its shared folder, next to{' '}
+        <code>hub-backup.db</code> (devices, rooms and automations). Together these two files are everything needed to bring SynBee back, without pairing devices again.
       </p>
       <p className="small">
         <strong>Without the passphrase the file is useless, and SynBee can't tell you what it was.</strong> Keep it outside the NAS, for example in a password manager.
@@ -175,7 +175,7 @@ export function NasBackupPanel({ onRestored }: { onRestored?: () => void }) {
         </button>
       </div>
       <details className="mt-3">
-        <summary>Restore the Zigbee network from a NAS backup</summary>
+        <summary>Restore the Zigbee network from your Synology backup</summary>
         <div className="step mt-2">
           <p className="small">
             Brings back every gateway's network and the gateway settings from <code>{status.file}</code>. Devices, rooms and automations come from{' '}

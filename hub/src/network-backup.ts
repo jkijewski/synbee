@@ -309,7 +309,7 @@ export class NetworkBackup {
       // No restore from the wizard.
     }
     const warnings: string[] = [];
-    if (!key) warnings.push("NAS backups don't include your Zigbee network yet: set a backup passphrase on the Gateway page.");
+    if (!key) warnings.push("Your Synology backup doesn't include SynBee's Zigbee network yet: set a backup passphrase on the Gateway page, under \"Include SynBee in your Synology backup\".");
     else if (s.lastError) warnings.push(`The Zigbee network backup could not be written: ${s.lastError}`);
     return {
       passphraseSet: key !== null,

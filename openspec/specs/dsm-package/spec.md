@@ -181,7 +181,7 @@ Once the owner has set a backup passphrase, the hub SHALL write `network-backup.
 
 #### Scenario: No passphrase
 - **WHEN** no backup passphrase is set
-- **THEN** no `network-backup.synbee` is written, and the Gateway and Status pages say that NAS backups don't include the Zigbee network yet
+- **THEN** no `network-backup.synbee` is written, and the Gateway and Status pages say that the Synology backup doesn't include SynBee's Zigbee network yet
 
 ### Requirement: Network backup encryption
 The Zigbee network backup SHALL be encrypted with AES-256-GCM under a key derived from the passphrase by scrypt. The hub SHALL store only the derived key, its salt and the scrypt parameters, owner-only in the private folder, never the passphrase, so that the file opens with the passphrase alone.

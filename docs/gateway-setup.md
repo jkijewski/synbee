@@ -121,7 +121,7 @@ What comes next depends on whether this gateway starts a new Zigbee network or t
 
 On the first connection, SynBee creates a new Zigbee network on the gateway, on channel 25 (a second gateway gets channel 20). Then:
 
-1. **Set the backup passphrase right away:** **Administration → Gateway → NAS backup**. SynBee then writes your network, encrypted, into its shared folder every day, for Hyper Backup. Keep the passphrase off the NAS; with it, a broken gateway or NAS can be replaced without pairing again. You can also download the backup as a file under **Coordinator backup**.
+1. **Set the backup passphrase right away:** **Administration → Gateway → Include SynBee in your Synology backup**. SynBee then writes your network, encrypted, into its shared folder every day, for Hyper Backup. Keep the passphrase off the NAS; with it, a broken gateway or NAS can be replaced without pairing again. You can also download the backup as a file under **Download coordinator backup to your computer**.
 2. **Pair devices:** **Administration → Add devices**, then put each device in pairing mode. Start with mains-powered devices near the gateway. See [Add devices](user-guide.md#6-add-devices).
 3. After adding many devices, check that the NAS backup was written (it is, every day), or download the backup again.
 

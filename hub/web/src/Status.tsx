@@ -263,7 +263,10 @@ export function BackupPanel({ status, onChange, network = 1 }: { status: BackupS
 
   return (
     <div className="card card-body mb-3">
-      <h2>Coordinator backup{network !== 1 ? ` (gateway ${network})` : ''}</h2>
+      <h2>Download coordinator backup to your computer{network !== 1 ? ` (gateway ${network})` : ''}</h2>
+      <p className="small">
+        An encrypted file with this gateway's Zigbee network, to keep outside the NAS. Use it to bring the network back after replacing the gateway or the NAS.
+      </p>
       <details className="mb-2">
         <summary>What is this backup, and why download it?</summary>
         <div className="small mt-2">

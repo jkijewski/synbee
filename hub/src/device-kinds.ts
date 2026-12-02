@@ -24,11 +24,6 @@ export function supportsFade(device: Z2mDevice): boolean {
   return (device.definition?.options ?? []).some((o) => o !== null && typeof o === 'object' && ((o as { name?: unknown }).name === TRANSITION || (o as { property?: unknown }).property === TRANSITION));
 }
 
-/** Tuya devices that speak Tuya's own datapoints instead of standard Zigbee clusters. */
-export function isTuyaDatapoint(device: Z2mDevice): boolean {
-  return device.model_id === 'TS0601';
-}
-
 export function withoutFade(values: Record<string, unknown>): Record<string, unknown> {
   const { [TRANSITION]: _fade, ...rest } = values;
   return rest;
@@ -73,15 +68,12 @@ export function hexToHs(hex: string): { hue: number; saturation: number } | null
   return { hue: Math.round((hue + 360) % 360), saturation: max === 0 ? 0 : Math.round((d / max) * 100) };
 }
 
-const LIGHT_LOOK = ['brightness', 'color', 'color_temp', 'white_brightness'];
-
 /**
  * Fits light values to how a device takes them (0009): a light that takes colour only as hue and saturation
  * (`color_hs`, such as Skydance WZ5) gets a hex colour as hue and saturation, since its converter ignores hex.
- * A Tuya datapoint light's converter reads 0 as "keep the previous value", so hue 0 (pure red) is sent as 359 and
- * saturation 0 as 1.
+ * Model quirks come after this, from the device's driver (`drivers/`).
  */
-export function fitLightValues(device: Z2mDevice, props: ExposedProperty[], values: Record<string, unknown>): Record<string, unknown> {
+export function fitLightValues(props: ExposedProperty[], values: Record<string, unknown>): Record<string, unknown> {
   const out = { ...values };
   const colorProp = props.find((p) => p.property === 'color');
   const c = out.color as Record<string, unknown> | undefined;
@@ -89,49 +81,5 @@ export function fitLightValues(device: Z2mDevice, props: ExposedProperty[], valu
     const hs = hexToHs(c.hex);
     if (hs) out.color = hs;
   }
-  if (isTuyaDatapoint(device) && out.color && typeof out.color === 'object') {
-    const col = { ...(out.color as Record<string, unknown>) };
-    if (col.hue === 0) col.hue = 359;
-    if (col.saturation === 0) col.saturation = 1;
-    out.color = col;
-  }
   return out;
-}
-
-/**
- * The messages to send, in order. Most devices take everything in one. A Tuya datapoint light (Skydance WZ5) handles
- * colour, white temperature and both brightnesses with one converter, which Zigbee2MQTT uses once per message, and it
- * ignores a change of mode (colour or white) while it is off. So it gets, each in a message of its own:
- * - "on" (or any other non-look value) first, so the look that follows is applied, not just stored;
- * - a slightly different colour or white temperature before the wanted one, since an unchanged value is ignored;
- * - colour, then its brightness (in colour mode, "brightness" is the colour's brightness); or
- * - white temperature, then the white channel's brightness (a "brightness" asked with a white temperature means it).
- * Turning off needs nothing else, and a look without "on" is sent as asked.
- */
-export function lightMessages(device: Z2mDevice, props: ExposedProperty[], values: Record<string, unknown>): Array<Record<string, unknown>> {
-  if (!isTuyaDatapoint(device) || !Object.keys(values).some((k) => LIGHT_LOOK.includes(k))) return [values];
-  const { color, color_temp: colorTemp, brightness, white_brightness: whiteBrightness, ...rest } = values;
-  const separateWhite = props.some((p) => p.property === 'white_brightness');
-  const parts: Array<Record<string, unknown>> = [];
-  // These controllers ignore a colour or white temperature identical to the one they have stored, and then stay in
-  // their other mode (seen on the real strips). A slightly different value first makes the wanted one a change.
-  if (color !== undefined) {
-    const c = color as Record<string, unknown>;
-    if (typeof c.hue === 'number') parts.push({ color: { ...c, hue: c.hue >= 2 ? c.hue - 1 : c.hue + 1 } });
-    parts.push({ color });
-    if (brightness !== undefined) parts.push({ brightness });
-    if (whiteBrightness !== undefined) parts.push({ white_brightness: whiteBrightness });
-  } else if (colorTemp !== undefined) {
-    const ct = props.find((p) => p.property === 'color_temp');
-    if (typeof colorTemp === 'number') parts.push({ color_temp: colorTemp > (ct?.min ?? 0) ? colorTemp - 1 : colorTemp + 1 });
-    parts.push({ color_temp: colorTemp });
-    const white = whiteBrightness ?? (separateWhite ? brightness : undefined);
-    if (white !== undefined) parts.push({ white_brightness: white });
-    if (!separateWhite && brightness !== undefined) parts.push({ brightness });
-  } else {
-    if (brightness !== undefined) parts.push({ brightness });
-    if (whiteBrightness !== undefined) parts.push({ white_brightness: whiteBrightness });
-  }
-  if (Object.keys(rest).length > 0) parts.unshift(rest);
-  return parts;
 }

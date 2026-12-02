@@ -4,7 +4,8 @@ import { Devices } from '../src/devices.js';
 import { GroupError, LightGroups } from '../src/groups.js';
 import { sampleDevices, sampleFadingBulb, sampleWz5 } from '../src/sim/sample-devices.js';
 import { startSimulator, type Simulator } from '../src/sim/simulator.js';
-import { isTuyaDatapoint, supportsFade } from '../src/device-kinds.js';
+import { supportsFade } from '../src/device-kinds.js';
+import { driverFor, tuyaDatapointLight } from '../src/drivers/index.js';
 import { ZigbeeBridge } from '../src/zigbee.js';
 
 // Seen on a real network with Skydance WZ5 LED controllers (TS0601): Zigbee2MQTT refuses a fade ("No converter
@@ -40,7 +41,7 @@ describe('fades and groups by device capability', () => {
   it('knows which devices fade and which speak Tuya datapoints', () => {
     expect(supportsFade(sampleFadingBulb(BULB, 'b') as never)).toBe(true);
     expect(supportsFade(sampleWz5(WZ5_A, 'a') as never)).toBe(false);
-    expect(isTuyaDatapoint(sampleWz5(WZ5_A, 'a') as never)).toBe(true);
+    expect(driverFor(sampleWz5(WZ5_A, 'a') as never) === tuyaDatapointLight).toBe(true);
   });
 
   it('drops the fade for a device that has none, and keeps it for one that has', async () => {

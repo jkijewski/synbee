@@ -1,4 +1,4 @@
-import type { ButtonPress } from './buttons.js';
+import type { ButtonPress } from './button-press.js';
 import type { ExposedProperty } from './exposes.js';
 import type { LightMode } from './features/light-summary.js';
 

@@ -51,10 +51,14 @@ const OWNERS: Record<string, string[]> = {
 };
 
 /** Pure modules: no storage, network, processes or adapters, so the web UI can share them. */
-const PURE = /^(features\/.*|exposes|buttons|device-icons|device-kinds|group-members|ports|rule-match|room-colors|sun)\.ts$/;
+const PURE = /^(features\/.*|drivers\/.*|exposes|button-press|buttons|device-icons|device-kinds|group-members|ports|rule-match|room-colors|sun)\.ts$/;
 /** Only the HTTP layer knows Fastify. */
 const HTTP = /^(server|app-server|routes\/.*)\.ts$/;
 /** Only the composition root, the HTTP layer and the gateway's own module use the Zigbee2MQTT bridge directly. */
+/** Model ids (Tuya's TS0xxx models and _TZE/_TZ3 manufacturers) belong in a device driver, not in generic code. */
+const MODEL_ID = /\bTS0\d{3}\b|_TZ[E3]\d{3}_/;
+/** Where model ids may appear: the drivers, and the simulator's sample devices, which imitate real ones. */
+const MAY_NAME_MODELS = /^(drivers|sim)\//;
 const MAY_USE_BRIDGE = /^(index|server|gateway|routes\/(gateway|context)|sim\/.*)\.ts$/;
 
 describe('architecture (0015)', () => {
@@ -99,6 +103,10 @@ describe('architecture (0015)', () => {
   it('lets only the gateway routes reach the bridge; other routes use the ports', () => {
     const bad = SOURCES.filter((s) => s.file.startsWith('routes/') && !/^routes\/(gateway|context)\.ts$/.test(s.file) && /\bzigbee\b/.test(s.text)).map((s) => s.file);
     expect(bad).toEqual([]);
+  });
+
+  it('keeps model-specific behaviour in the device drivers', () => {
+    expect(SOURCES.filter((s) => !MAY_NAME_MODELS.test(s.file) && MODEL_ID.test(s.text)).map((s) => s.file)).toEqual([]);
   });
 
   it('has no import cycles', () => {

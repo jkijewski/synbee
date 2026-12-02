@@ -7,9 +7,10 @@ import { normalisePress, type ButtonPress } from './buttons.js';
 import { flattenExposes, type ExposedProperty } from './exposes.js';
 import { checkValues, confirms, relativeKeys, TRANSITION, withLightOn } from './features/index.js';
 import type { LightMode } from './features/light-summary.js';
-import { fitLightValues, isTuyaDatapoint, lightMessages, repeatable, supportsFade, withoutFade, withoutUnsupportedFade, z2mFriendlyName } from './device-kinds.js';
+import { fitLightValues, repeatable, supportsFade, withoutFade, withoutUnsupportedFade, z2mFriendlyName } from './device-kinds.js';
 import { CommandError, type DeviceControl, type DeviceEvents, type GroupControl, type Z2mDevice, type Z2mGroup } from './ports.js';
 import { groupProperties, memberValues } from './group-members.js';
+import { driverFor } from './drivers/index.js';
 
 export { CommandError, type Z2mDevice, type Z2mGroup } from './ports.js';
 
@@ -40,12 +41,6 @@ export const MAX_PAIRING_SECONDS = 254;
 export const MAX_PAIRING_MINUTES = 30;
 /** Re-open a little before Zigbee2MQTT's own window closes, so joining never lapses. */
 const REOPEN_EVERY_MS = 240_000;
-/** Pause between the parts of one command to a Tuya datapoint light (colour, brightness, on). */
-export const TUYA_PART_GAP_MS = 600;
-/** Pause after switching a Tuya datapoint light on, before its colour or white is sent. */
-export const TUYA_ON_GAP_MS = 700;
-/** Stagger between the members of a group of Tuya datapoint lights, which are switched together. */
-export const TUYA_MEMBER_STAGGER_MS = 100;
 
 // Implements the device and group ports (0015) over MQTT; the typed `on`/`off` below are DeviceEvents.
 export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupControl {
@@ -274,19 +269,21 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
       return device ? [{ device, endpoint: m.endpoint }] : [];
     });
     const members = resolved.map((m) => m.device);
-    // Tuya "datapoint" devices (TS0601, such as Skydance WZ5 LED controllers) can't take colour or brightness as a
+    // Some devices (their driver says so, such as Tuya datapoint LED controllers) can't take colour or brightness as a
     // Zigbee group broadcast, so each member gets the command itself. A fade goes only if every member supports one.
-    if (members.some(isTuyaDatapoint)) {
+    const drivers = members.map(driverFor);
+    if (drivers.some((d) => d.groupBroadcast === false)) {
+      const stagger = Math.max(0, ...drivers.map((d) => d.memberStaggerMs ?? 0));
       const failed: string[] = [];
       // Each member takes only what it can do (memberValues): a white-only light no colour, a relay only on and off.
       const own = (d: Z2mDevice, endpoint: number) => memberValues(d, endpoint, values);
-      // All lights at once, each with its own paced messages (lightMessages); a short stagger keeps their first
+      // All lights at once, each with its own paced messages (its driver's plan); a short stagger keeps their first
       // messages from leaving the coordinator at the same instant.
       await Promise.all(
         resolved.map(async ({ device: d, endpoint }, i) => {
           const mine = own(d, endpoint);
           if (Object.keys(mine).every((k) => k === TRANSITION)) return;
-          await new Promise((r) => setTimeout(r, i * TUYA_MEMBER_STAGGER_MS));
+          await new Promise((r) => setTimeout(r, i * stagger));
           await this.command(d.ieee_address, mine).catch((err: Error) => {
             failed.push(`${d.friendly_name}: ${err.message}`);
           });
@@ -352,11 +349,13 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
     values = withLightOn(props, values);
     const problem = checkValues(props, values);
     if (problem) throw new CommandError(problem, 400);
-    values = fitLightValues(device, props, withoutUnsupportedFade(device, values));
+    const driver = driverFor(device);
+    values = fitLightValues(props, withoutUnsupportedFade(device, values));
+    if (driver.fitValues) values = driver.fitValues(device, props, values);
     const current = this.states.get(device.ieee_address.toLowerCase()) ?? {};
-    const parts = lightMessages(device, props, values).filter(
+    const parts = (driver.messages?.(device, props, values) ?? [{ values }]).filter(
       // A light that is already on needs no extra "on" message before its new look.
-      (part, i, all) => !(all.length > 1 && i === 0 && Object.keys(part).length === 1 && part.state !== undefined && part.state === current.state),
+      ({ values: part }, i, all) => !(all.length > 1 && i === 0 && Object.keys(part).length === 1 && part.state !== undefined && part.state === current.state),
     );
     let state: Record<string, unknown> = {};
     // Remember the look sent: lights like the WZ5 never report whether they show colour or white.
@@ -364,10 +363,9 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
     if ('color' in values) this.modes.set(ieeeKey, 'color');
     else if ('color_temp' in values || 'white_brightness' in values) this.modes.set(ieeeKey, 'white');
     for (const [i, part] of parts.entries()) {
-      // Zigbee2MQTT confirms at once from its own cache; a Tuya datapoint light needs time to apply each part (longer
-      // to come on), or it drops the next one.
-      if (i > 0 && isTuyaDatapoint(device)) await new Promise((r) => setTimeout(r, parts[i - 1]!.state !== undefined ? TUYA_ON_GAP_MS : TUYA_PART_GAP_MS));
-      state = await this.sendConfirmed(device, props, part, timeoutMs);
+      // Zigbee2MQTT confirms at once from its own cache; the driver's pauses give a slow device time to apply each part.
+      if (i > 0 && part.waitBeforeMs) await new Promise((r) => setTimeout(r, part.waitBeforeMs));
+      state = await this.sendConfirmed(device, props, part.values, timeoutMs);
     }
     return state;
   }
@@ -617,8 +615,8 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
     }
     const ieee = device.ieee_address.toLowerCase();
     const { action, ...rest } = payload;
-    // A light that reports its colour mode says what it shows; Tuya datapoint lights only echo a cached one.
-    if (!isTuyaDatapoint(device) && typeof rest.color_mode === 'string') {
+    // A light that reports its colour mode says what it shows; some (their driver says so) only echo a cached one.
+    if (driverFor(device).trustsColorMode !== false && typeof rest.color_mode === 'string') {
       this.modes.set(device.ieee_address.toLowerCase(), rest.color_mode === 'color_temp' ? 'white' : 'color');
     }
     const previous = this.states.get(ieee) ?? {};

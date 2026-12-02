@@ -55,8 +55,9 @@ The hub is a modular monolith ([0015](decisions/0015-modular-monolith.md)): one 
 - **Pure core,** shared with the web UI:
   - `features/`: one module per kind of device property ([0008](decisions/0008-device-capabilities-and-features.md));
   - `exposes.ts`: reading Zigbee2MQTT's capability descriptions;
-  - `buttons.ts`: remote button names;
-  - `device-kinds.ts`: friendly names, fades, Tuya datapoint devices and safe retries ([0009](decisions/0009-device-commands.md));
+  - `buttons.ts` and `button-press.ts`: remote button names;
+  - `device-kinds.ts`: friendly names, fades, colour fitting and safe retries ([0009](decisions/0009-device-commands.md));
+  - `drivers/`: one device driver per model or family that needs something of its own, such as Tuya datapoint LED controllers and Tuya remotes ([0009](decisions/0009-device-commands.md));
   - `group-members.ts`: what a light group can hold (lights, switches, single channels of multi-channel switches), its controls, and each member's on/off and look ([0009](decisions/0009-device-commands.md));
   - `device-icons.ts`, `rule-match.ts` and `sun.ts` (sunrise and sunset, computed locally).
 - **Watchers** (`device-watchers.ts`) record history and energy from device events, notify about alarms and a lost gateway, and run the hourly roll-up.

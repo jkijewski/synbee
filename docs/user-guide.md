@@ -239,7 +239,8 @@ An **automation** runs by itself. It reads like a sentence:
 - **Look like someone is home:** times and sunset can move by a random amount each day, up to an hour.
 - **Sunrise and sunset** are calculated on the NAS from your home's location, which you set once on **Administration → Status**. No internet is needed.
 - **Notification texts can say what happened.** Write, for example, "{device} is {state} for {duration}" and it arrives as "Balcony door is Open for 5 min". You can use {device}, {state}, {duration}, {check}, {why}, {rule} and {time}.
-- **History:** each automation keeps a list of its recent runs: when, why, and what each step did, or why it was skipped. If an automation didn't do what you expected, look there first.
+- **Double presses on Tuya remotes** (such as the TS0043 three-button remote): press twice quickly, within about half a second. Slower, the remote sends two single presses, and an automation for a single press runs twice.
+- **History:** each automation keeps a list of its recent runs. On the **Automations** page, press **History** next to an automation. Each run shows when it started and what started it, whether it completed, was skipped or failed, each condition with ✓ or ✗ and the value it found, and what each step did, or why it was skipped. The list updates while it is open, so you can press a button or open a door and watch the run appear. If an automation didn't do what you expected, look there first.
 
 ## 12. Sensor groups and checks: is everything OK?
 
@@ -382,7 +383,9 @@ If SynBee loses the connection to the gateway, the Gateway light turns red, and 
 
 **No alert arrives in Synology Chat.** Press **Send a test** on the Notifications page. If it fails, the message says why; if it works, check the level you chose, and whether someone paused alerts.
 
-**An automation didn't run.** Open it and look at its history: it says whether it ran, was skipped (and which condition wasn't met), or failed (and which device didn't answer).
+**An automation didn't run.** On the **Automations** page, press **History** next to it: it says whether it ran, was skipped (and which condition wasn't met), or failed (and which device didn't answer).
+
+**A remote's double press runs the single-press automation instead.** Press twice more quickly, within about half a second; the run history shows two single presses when the presses were too slow.
 
 **The phone app says it can't reach the hub.** At home: check the phone is on your Wi-Fi. Away: check "Using the app away from home" is on, the phone's "Away from home" is on, and your router forwards port 8443.
 

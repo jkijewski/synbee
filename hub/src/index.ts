@@ -48,7 +48,7 @@ async function main(): Promise<void> {
   const config = loadConfig();
   fs.mkdirSync(config.dataDir, { recursive: true, mode: 0o700 });
   fs.mkdirSync(config.secretsDir, { recursive: true, mode: 0o700 });
-  // The database in the private folder (0006); builds before 1.2.0 kept it in the share.
+  // The database in the private folder (0006); builds before 1.2.1 kept it in the share.
   const dbFile = path.join(config.dbDir, 'hub.db');
   console.log(`hub: ${moveDatabase(path.join(config.dataDir, 'hub.db'), dbFile)}`);
   // The package wizard's "restore from the copy in the data folder" leaves a marker in the private folder.

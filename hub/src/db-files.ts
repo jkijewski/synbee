@@ -50,7 +50,7 @@ function copyChecked(from: string, to: string): void {
 }
 
 /**
- * Moves the database from the shared folder (where builds before 1.2.0 kept it) into the private folder, with its
+ * Moves the database from the shared folder (where builds before 1.2.1 kept it) into the private folder, with its
  * migration copies. Copy, check, then delete, because the two folders can be on different btrfs subvolumes. Safe to run
  * again after an interruption at any point. Returns what it did, for the log.
  */

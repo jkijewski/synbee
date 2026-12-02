@@ -210,7 +210,7 @@ function UpgradesPanel({ db }: { db: Database }) {
         <p className="mt-2 mb-0">
           An older SynBee refuses a newer database, on purpose. To go back: download the copy made before the upgrade (e.g. <code>hub.db.before-v17-…</code>; downloads
           leave out the admin password and the phones' keys), put it in the SynBee shared folder as <code>hub-backup.db</code>, and install the older package with
-          "Restore the database from hub-backup.db" ticked in its wizard (SynBee before 1.2.0 has no such option: uninstall keeping data and name the copy{' '}
+          "Restore the database from hub-backup.db" ticked in its wizard (SynBee before 1.2.1 has no such option: uninstall keeping data and name the copy{' '}
           <code>hub.db</code> instead). Then pair the phones again. Zigbee2MQTT's copies are needed only if its
           own data was damaged; ask for help before restoring one, as it holds the network key.
         </p>

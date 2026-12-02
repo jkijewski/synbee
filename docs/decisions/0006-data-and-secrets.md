@@ -25,4 +25,4 @@ The owner should be able to back up SynBee's data with DSM's tools, but keys, pa
 
 - A backup of the shared folder holds no keys or password hashes. The Zigbee network is backed up separately ([0007](0007-gateway-backup-and-replacement.md)).
 - `hub-backup.db` is at most a day old; a restore loses what changed since.
-- Going back to an older version: download the copy taken before the upgrade on the Status page, put it in the share as `hub-backup.db`, and install the older package with "Restore the database from hub-backup.db" ticked. Builds before 1.2.0 have no such option and read `hub.db` from the share instead: uninstall keeping data and put the copy there as `hub.db`.
+- Going back to an older version: download the copy taken before the upgrade on the Status page, put it in the share as `hub-backup.db`, and install the older package with "Restore the database from hub-backup.db" ticked. Builds before 1.2.1 have no such option and read `hub.db` from the share instead: uninstall keeping data and put the copy there as `hub.db`.

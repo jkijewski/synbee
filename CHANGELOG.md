@@ -2,13 +2,10 @@
 
 Package versions are `X.Y.Z-NNNN`: the release, and a build number that only goes up.
 
-## 1.2.0 (2 December 2026)
+## 1.2.1 (2 December 2026)
 
-- Light groups hold switches, plugs and single channels of multi-channel switches, shown as "device · channel"
-- A light group offers everything its members can do, and each member takes only its part: a brightness dims only the lights that dim, a colour leaves plain lights and relays alone
-- Wall switches that are Zigbee end devices, such as the Aqara H1 without neutral, now switch with their light group
-- Edit a light group's name and members in one place; a renamed group keeps working in actions, automations and rooms
-- Guides for installing from SynBee's Package Center source and for setting up the gateway, from a new SLZB to SynBee connected
+Security fixes.
+
 - The web interface uses HTTPS with SynBee's own certificate; the browser warns once about it, and http:// addresses are sent on to https://
 - The admin password is set in the install wizard (and changed in the upgrade wizard), never by whoever opens a new hub first
 - The hub's database, with the password hash and the phones' keys, moved out of the shared folder into the package's own folder; the share gets a daily copy without secrets (hub-backup.db), which the wizard can restore
@@ -17,6 +14,17 @@ Package versions are `X.Y.Z-NNNN`: the release, and a build number that only goe
 - Synology Chat: the server's certificate is pinned when you save the webhook
 - The hub's certificate is renewed with the same key before it expires, so paired phones keep working
 - Updated a library (ws) with a security fix
+- Upgrading: the browser warns once about SynBee's own certificate on port 8090; accept it, and bookmark the https:// address
+- Upgrading: leave the password empty in the upgrade wizard to keep the current one
+- Upgrading: if you use SynBee from another subnet or VLAN at home, add it under Status → Home network
+
+## 1.2.0 (2 December 2026)
+
+- Light groups hold switches, plugs and single channels of multi-channel switches, shown as "device · channel"
+- A light group offers everything its members can do, and each member takes only its part: a brightness dims only the lights that dim, a colour leaves plain lights and relays alone
+- Wall switches that are Zigbee end devices, such as the Aqara H1 without neutral, now switch with their light group
+- Edit a light group's name and members in one place; a renamed group keeps working in actions, automations and rooms
+- Guides for installing from SynBee's Package Center source and for setting up the gateway, from a new SLZB to SynBee connected
 
 ## 1.1.1 (28 November 2026)
 

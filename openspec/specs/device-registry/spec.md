@@ -196,12 +196,17 @@ A fade SHALL be sent only to devices whose Zigbee2MQTT definition offers it (the
 - **THEN** the editor shows no fade, and the command is sent without one and succeeds
 
 ### Requirement: Light groups
-The owner SHALL be able to add and remove a light group's members on its card. A member that doesn't answer SHALL be named in the error, and the other changes SHALL still be made. A group command SHALL be one Zigbee group message, except when a member is a Tuya datapoint device (`TS0601`): then each member SHALL get the command itself and confirm it, and the error SHALL name the members that didn't.
+The owner SHALL be able to add and remove a light group's members on its card. A member that doesn't answer SHALL be named in the error, and the other changes SHALL still be made. A group command SHALL be one Zigbee group message, except when a member is a Tuya datapoint device (`TS0601`): then each member SHALL get the command itself and confirm it, and the error SHALL name the members that didn't. A member that is a Zigbee end device, which never hears a group message, SHALL get its part of every group command sent to it directly.
 
 #### Scenario: Colour on the bedroom group
 - **GIVEN** "Living room lights" with three WZ5 LED controllers
 - **WHEN** the owner chooses blue for the group
 - **THEN** all three turn blue, each confirmed
+
+#### Scenario: Wall switch without neutral in a group
+- **GIVEN** a group with the right channel ("Sufit") of an Aqara H1 no-neutral double rocker, an end device
+- **WHEN** the owner switches the group off
+- **THEN** the group message goes out, the switch gets "right channel off" sent to it, and Sufit switches off
 
 #### Scenario: Member out of reach
 - **WHEN** the owner adds two lights to a group and one of them is powered off

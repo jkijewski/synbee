@@ -271,4 +271,53 @@ describe('a group of switch channels, through Zigbee2MQTT (simulator)', () => {
     await until(() => bridge!.deviceState(SWITCH)?.state_l1 === 'ON' && bridge!.deviceState(SWITCH)?.state_l3 === 'ON');
     expect(bridge.deviceState(SWITCH)?.state_l2).toBe('OFF');
   });
+
+  it('sends an end device in the group its part directly, since a broadcast never reaches it', async () => {
+    // A no-neutral double rocker (like the Aqara H1 WS-EUK02): an end device with channels left and right.
+    const ROCKER = '0x54ef440000000001';
+    const rocker = {
+      ieee_address: ROCKER,
+      friendly_name: 'door_switch',
+      type: 'EndDevice' as const,
+      supported: true,
+      interview_completed: true,
+      endpoints: { '1': { name: 'left' }, '2': { name: 'right' } },
+      definition: {
+        model: 'SIM-H1',
+        vendor: 'Simulated',
+        description: 'Simulated no-neutral double rocker',
+        exposes: ['left', 'right'].map((ep) => ({
+          type: 'switch',
+          endpoint: ep,
+          features: [{ type: 'binary', name: 'state', property: `state_${ep}`, access: 7, value_on: 'ON', value_off: 'OFF', value_toggle: 'TOGGLE' }],
+        })),
+        options: [],
+      },
+    };
+    const db = openDatabase(':memory:');
+    sim = await startSimulator({ devices: [...structuredClone(sampleDevices), rocker] });
+    bridge = new ZigbeeBridge(db, sim.url);
+    await bridge.start();
+    await until(() => bridge!.knownDevices().length === sampleDevices.length);
+    const app = buildInternalServer({ db, version: 'test', zigbee: bridge, z2mVersion: '2.14.3' });
+    const cookie = await signIn(app);
+    const call = (method: 'GET' | 'POST', url: string, payload?: object) => app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
+    const created = await call('POST', '/api/groups', { name: 'komputerowy', members: [{ ieee: SWITCH, endpoint: 1 }, { ieee: ROCKER, endpoint: 2 }] });
+    expect(created.statusCode).toBe(200);
+    await until(() => bridge!.groups()[0]?.members.length === 2);
+    await sim.report('door_switch', { state_left: 'ON', state_right: 'ON' });
+    await sim.report('biurko robocze', { state_l1: 'ON' });
+    await until(() => bridge!.deviceState(ROCKER)?.state_right === 'ON');
+
+    const before = sim.sets.length;
+    expect((await call('POST', `/api/groups/${(created.json() as { id: number }).id}/command`, { state: 'OFF' })).json()).toEqual({ ok: true });
+    await until(() => sim!.sets.length >= before + 2);
+    expect(sim.sets.slice(before)).toEqual([
+      { name: 'komputerowy', payload: { state: 'OFF' } },
+      { name: 'door_switch', payload: { state_right: 'OFF' } },
+    ]);
+    await until(() => bridge!.deviceState(ROCKER)?.state_right === 'OFF' && bridge!.deviceState(SWITCH)?.state_l1 === 'OFF');
+    // The other channel, not in the group, stays on.
+    expect(bridge.deviceState(ROCKER)?.state_left).toBe('ON');
+  });
 });

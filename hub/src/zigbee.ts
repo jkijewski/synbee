@@ -307,6 +307,20 @@ export class ZigbeeBridge extends EventEmitter implements DeviceControl, GroupCo
       }
     }
     await this.client.publishAsync(`${this.base}/${g.friendly_name}/set`, JSON.stringify(sent), { qos: 1 });
+    // A group broadcast only reaches devices that listen all the time. An end device (a no-neutral wall switch such as
+    // the Aqara H1) wakes to fetch messages sent to it from its parent, so it never hears a broadcast, although it
+    // accepts group membership; each one gets its part of the command sent to it, one message per device.
+    const direct = new Map<string, { device: Z2mDevice; values: Record<string, unknown> }>();
+    for (const m of resolved) {
+      if (m.device.type !== 'EndDevice') continue;
+      const mine = memberValues(m.device, m.endpoint, sent);
+      if (Object.keys(mine).length === 0) continue;
+      const key = m.device.ieee_address.toLowerCase();
+      direct.set(key, { device: m.device, values: { ...(direct.get(key)?.values ?? {}), ...mine } });
+    }
+    for (const { device, values: mine } of direct.values()) {
+      await this.client.publishAsync(`${this.base}/${device.friendly_name}/set`, JSON.stringify(mine), { qos: 1 });
+    }
   }
 
   deviceState(ieee: string): Record<string, unknown> | undefined {

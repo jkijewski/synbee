@@ -131,7 +131,8 @@ export async function startSimulator(options: { port?: number; devices?: SimDevi
       }
       for (const m of group.members) {
         const member = devices.find((d) => d.ieee_address === m.ieee_address);
-        if (!member || offline.has(member.friendly_name)) continue;
+        // An end device doesn't listen between its polls, so a group broadcast never reaches it.
+        if (!member || offline.has(member.friendly_name) || member.type === 'EndDevice') continue;
         const current = state.get(member.friendly_name) ?? {};
         // A channel of a multi-channel switch takes the group's on/off as its own (state_l2), like Zigbee2MQTT.
         const channel = member.endpoints?.[String(m.endpoint)]?.name;

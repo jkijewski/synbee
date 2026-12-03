@@ -102,6 +102,15 @@ The editor SHALL build event, condition and step choices from each device's capa
 - **WHEN** the owner adds a "set device" step and picks "biurko robocze"
 - **THEN** the editor offers its channels and their on and off values
 
+#### Scenario: Changing a condition's device
+- **GIVEN** a condition "Balcony door is open", whose value is the sensor's own (false)
+- **WHEN** the owner changes its device to the switch "Przedpokój" and its property to the right channel
+- **THEN** the value becomes one of that channel's own values (ON or OFF), never the door sensor's false
+
+#### Scenario: A value the device never reports
+- **GIVEN** a saved condition or "becomes" event whose value the property never reports, such as false for a switch that reports ON and OFF
+- **THEN** the editor shows that value as not reported instead of another value, the rule shows a warning naming it, and the hub refuses to enable the rule until it is changed
+
 ### Requirement: Card-list editor
 The hub SHALL provide an "Automations" page listing rules, with an editor showing one rule as WHEN, IF and THEN cards in a single column, usable on a phone-width browser. It SHALL be available only on the internal listener behind hub sign-in.
 

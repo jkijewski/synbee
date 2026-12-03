@@ -384,7 +384,7 @@ If SynBee loses the connection to the gateway, the Gateway light turns red, and 
 
 **No alert arrives in Synology Chat.** Press **Send a test** on the Notifications page. If it fails, the message says why; if it works, check the level you chose, and whether someone paused alerts.
 
-**An automation didn't run.** On the **Automations** page, press **History** next to it: it says whether it ran, was skipped (and which condition wasn't met), or failed (and which device didn't answer).
+**An automation didn't run.** On the **Automations** page, press **History** next to it: it says whether it ran, was skipped (and which condition wasn't met), or failed (and which device didn't answer). If it is skipped every time and the history shows a condition such as "is false" for a switch that is ON or OFF, open the automation: the value shows in red as never reported. Choose the value again from the list.
 
 **A remote's double press runs the single-press automation instead.** Press twice more quickly, within about half a second; the run history shows two single presses when the presses were too slow.
 

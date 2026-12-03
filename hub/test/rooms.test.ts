@@ -1,3 +1,4 @@
+import { roomColors } from '../src/room-colors.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -184,5 +185,19 @@ describe('rooms', () => {
     expect(fs.readdirSync(dir)).toEqual([]);
     fs.rmSync(dir, { recursive: true, force: true });
     await app.close();
+  });
+});
+
+describe('room colours', () => {
+  it('keeps automatic colours when rooms are reordered', () => {
+    const rooms = [
+      { id: 1, color: null },
+      { id: 2, color: '#e07f7f' },
+      { id: 3, color: null },
+      { id: 4, color: null },
+    ];
+    const before = roomColors(rooms);
+    const after = roomColors([rooms[3]!, rooms[2]!, rooms[1]!, rooms[0]!]);
+    expect([...after.entries()].sort()).toEqual([...before.entries()].sort());
   });
 });

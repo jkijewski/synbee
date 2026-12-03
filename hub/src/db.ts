@@ -265,6 +265,8 @@ const migrations: string[] = [
    CREATE TRIGGER new_room_hidden AFTER INSERT ON rooms BEGIN
      INSERT OR IGNORE INTO member_revoked_rooms (member_id, room_id) SELECT id, NEW.id FROM members WHERE new_items_allowed = 0;
    END;`,
+  // Room colours (0012): the automatic colour a room got, kept so it never changes; rooms.ts fills it in.
+  `ALTER TABLE rooms ADD COLUMN auto_color TEXT;`,
 ];
 
 /** Copies of the database taken before migrations, kept next to it: the last few only. */

@@ -49,6 +49,7 @@ export interface Room {
   icon: string;
   order: number;
   color: string | null;
+  autoColor: string;
   photo: number | null;
   devices: string[];
   alsoDevices: string[];

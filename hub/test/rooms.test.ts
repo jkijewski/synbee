@@ -1,4 +1,5 @@
 import { roomColors } from '../src/room-colors.js';
+import { Rooms } from '../src/rooms.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -189,15 +190,33 @@ describe('rooms', () => {
 });
 
 describe('room colours', () => {
-  it('keeps automatic colours when rooms are reordered', () => {
-    const rooms = [
-      { id: 1, color: null },
-      { id: 2, color: '#e07f7f' },
-      { id: 3, color: null },
-      { id: 4, color: null },
-    ];
-    const before = roomColors(rooms);
-    const after = roomColors([rooms[3]!, rooms[2]!, rooms[1]!, rooms[0]!]);
-    expect([...after.entries()].sort()).toEqual([...before.entries()].sort());
+  it('keeps a room colour once given: reordering, adding, deleting and choosing colours change no other room', () => {
+    const db = openDatabase(':memory:');
+    const rooms = new Rooms(db);
+    for (const name of ['salon', 'kuchnia', 'sypialnia', 'gabinet']) rooms.create({ name });
+    const colours = () => new Map(rooms.list().map((r) => [r.id, roomColors(rooms.list()).get(r.id)]));
+    const before = colours();
+    expect(new Set(before.values()).size).toBe(4);
+    const ids = rooms.list().map((r) => r.id);
+    rooms.reorder([...ids].reverse());
+    expect(colours()).toEqual(before);
+    rooms.update(ids[1]!, { color: '#123456' });
+    rooms.remove(ids[0]!, null);
+    rooms.create({ name: 'hall' });
+    const after = colours();
+    for (const id of [ids[2]!, ids[3]!]) expect(after.get(id)).toBe(before.get(id));
+    rooms.update(ids[1]!, { color: null });
+    expect(colours().get(ids[1]!)).toBe(before.get(ids[1]!));
+  });
+
+  it('keeps the colours rooms were shown with before colours were kept', () => {
+    const db = openDatabase(':memory:');
+    db.prepare("INSERT INTO rooms (name, sort_order, color) VALUES ('a', 2, NULL), ('b', 1, '#e07f7f'), ('c', 3, NULL)").run();
+    const shownBefore = roomColors(rooms(db).map((r) => ({ id: r.id, color: r.color })));
+    expect(roomColors(new Rooms(db).list())).toEqual(shownBefore);
   });
 });
+
+function rooms(db: ReturnType<typeof openDatabase>) {
+  return db.prepare('SELECT id, color FROM rooms ORDER BY sort_order').all() as Array<{ id: number; color: string | null }>;
+}

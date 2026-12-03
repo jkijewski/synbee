@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { Db } from './db.js';
 import { Devices } from './devices.js';
 import { ICON_NAME } from './device-icons.js';
+import { roomColors } from './room-colors.js';
 
 // Rooms group devices for finding and choosing them (0012). Each device has one main room, or none; it can also be
 // shown in more rooms, as a secondary option. Rooms don't switch anything: light groups do that.
@@ -12,8 +13,10 @@ export interface Room {
   name: string;
   icon: string;
   order: number;
-  /** A colour the owner chose, as #rrggbb, or null to have one picked automatically. */
+  /** A colour the owner chose, as #rrggbb, or null to use the automatic one. */
   color: string | null;
+  /** The colour picked automatically for the room once, kept so it doesn't change when rooms are reordered or added. */
+  autoColor: string;
   /** Set when the room has a photo; changes with each upload, so browsers fetch the new one. */
   photo: number | null;
   /** Devices whose main room this is. */
@@ -48,14 +51,28 @@ export class Rooms {
   constructor(private readonly db: Db) {}
 
   list(): Room[] {
-    const rooms = this.db.prepare('SELECT id, name, icon, sort_order, color, photo_version FROM rooms ORDER BY sort_order, name COLLATE NOCASE').all() as Array<{
+    const rooms = this.db.prepare('SELECT id, name, icon, sort_order, color, auto_color, photo_version FROM rooms ORDER BY sort_order, name COLLATE NOCASE').all() as Array<{
       id: number;
       name: string;
       icon: string | null;
       sort_order: number;
       color: string | null;
+      auto_color: string | null;
       photo_version: number | null;
     }>;
+    // A room without an automatic colour yet (new, or from before colours were kept) gets one now, away from the
+    // colours in use, and keeps it. Rooms from before keep the colour they were shown with; one with a chosen colour
+    // gets the colour it would have had without it, for when the owner goes back to "Automatic".
+    if (rooms.some((r) => !r.auto_color)) {
+      const keep = this.db.prepare('UPDATE rooms SET auto_color = ? WHERE id = ? AND auto_color IS NULL');
+      const shown = roomColors(rooms.map((r) => ({ id: r.id, color: r.color, autoColor: r.auto_color })));
+      for (const r of rooms) if (!r.auto_color && !r.color) keep.run((r.auto_color = shown.get(r.id)!), r.id);
+      for (const r of rooms) {
+        if (r.auto_color) continue;
+        const own = roomColors(rooms.map((x) => (x === r ? { id: x.id, color: null } : { id: x.id, color: x.color, autoColor: x.auto_color })));
+        keep.run((r.auto_color = own.get(r.id)!), r.id);
+      }
+    }
     const main = this.db.prepare('SELECT ieee FROM devices WHERE room_id = ? ORDER BY name COLLATE NOCASE');
     const also = this.db.prepare('SELECT d.ieee FROM device_rooms x JOIN devices d ON d.ieee = x.ieee WHERE x.room_id = ? ORDER BY d.name COLLATE NOCASE');
     return rooms.map((r) => ({
@@ -64,6 +81,7 @@ export class Rooms {
       icon: r.icon ?? DEFAULT_ROOM_ICON,
       order: r.sort_order,
       color: r.color,
+      autoColor: r.auto_color!,
       photo: r.photo_version,
       devices: (main.all(r.id) as Array<{ ieee: string }>).map((d) => d.ieee),
       alsoDevices: (also.all(r.id) as Array<{ ieee: string }>).map((d) => d.ieee),

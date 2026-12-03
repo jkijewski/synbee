@@ -16,14 +16,17 @@ function hue(hex: string): number {
 const distance = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
 
 /**
- * Each room's colour: the owner's choice, or the palette colour farthest in hue from those already used. Automatic
- * colours are picked in the order rooms were added, not the order they are shown in, so reordering rooms keeps them.
+ * Each room's colour: the owner's choice, else the automatic colour it was given once (kept by the hub, so it never
+ * changes), else, for a room that has none yet, the palette colour farthest in hue from those already used.
  */
-export function roomColors(rooms: Array<{ id: number; color: string | null }>): Map<number, string> {
+export function roomColors(rooms: Array<{ id: number; color: string | null; autoColor?: string | null }>): Map<number, string> {
   const out = new Map<number, string>();
   const used: number[] = [];
-  for (const r of rooms) if (r.color) (out.set(r.id, r.color), used.push(hue(r.color)));
-  for (const r of [...rooms].sort((a, b) => a.id - b.id)) {
+  for (const r of rooms) {
+    const fixed = r.color ?? r.autoColor;
+    if (fixed) (out.set(r.id, fixed), used.push(hue(fixed)));
+  }
+  for (const r of rooms) {
     if (out.has(r.id)) continue;
     const pick = [...PALETTE]
       .filter((c) => ![...out.values()].includes(c))

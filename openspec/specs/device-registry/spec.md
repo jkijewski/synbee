@@ -147,7 +147,7 @@ Next to "Move to room…", each device's menu and the selection of several devic
 - **THEN** "salon" becomes its main room
 
 ### Requirement: Room colours
-Each room SHALL have a soft colour, used as a tint and an edge on its sections and cards and on its chips, readable in light and dark mode. A room without a chosen colour SHALL get one picked automatically to differ in hue from the other rooms' colours. The owner SHALL be able to choose a palette colour or an own colour, and to go back to automatic.
+Each room SHALL have a soft colour, used as a tint and an edge on its sections and cards and on its chips, readable in light and dark mode. A room without a chosen colour SHALL get one picked automatically to differ in hue from the other rooms' colours. A room's automatic colour SHALL be picked once and kept by the hub, so reordering, adding or deleting rooms, or choosing another room's colour, never changes it. The owner SHALL be able to choose a palette colour or an own colour, and to go back to automatic.
 
 #### Scenario: Two rooms
 - **GIVEN** the rooms "gabinet" and "salon" without chosen colours

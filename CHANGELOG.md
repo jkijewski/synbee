@@ -2,7 +2,7 @@
 
 Package versions are `X.Y.Z-NNNN`: the release, and a build number that only goes up.
 
-## Unreleased
+## 1.3.1 (3 December 2026)
 
 - Rooms on the Devices, Actions, Automations and Light groups pages fold to their heading with a click; each page remembers its folded rooms in your browser
 - The arrows that set the order of rooms moved to each room's heading line on the Rooms page, where they are easy to find

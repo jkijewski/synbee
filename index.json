@@ -2,19 +2,19 @@
  "packages": [
   {
    "package": "synbee",
-   "version": "1.3.0-0093",
+   "version": "1.3.1-0097",
    "dname": "SynBee",
    "desc": "SynBee is a private Zigbee hub on your NAS: add Zigbee switches, lights, sensors and remotes, group them by room, run actions and WHEN / IF / THEN automations, all without a vendor cloud. Needs a network Zigbee coordinator such as the SMLIGHT SLZB-06M. Bundles Node.js, Zigbee2MQTT 2.14.3 and an MQTT broker.",
-   "link": "https://github.com/jkijewski/synbee/releases/download/v1.3.0/synbee-1.3.0-0093-x86_64.spk",
-   "md5": "c399a456350c05314ae4b8cfadc62a2b",
+   "link": "https://github.com/jkijewski/synbee/releases/download/v1.3.1/synbee-1.3.1-0097-x86_64.spk",
+   "md5": "af570501b5af10f03a4b8e55c183d3d8",
    "size": 72335360,
    "thumbnail": [
-    "https://jkijewski.github.io/synbee/icons/synbee-1.3.0-0093-64.png",
-    "https://jkijewski.github.io/synbee/icons/synbee-1.3.0-0093-256.png"
+    "https://jkijewski.github.io/synbee/icons/synbee-1.3.1-0097-64.png",
+    "https://jkijewski.github.io/synbee/icons/synbee-1.3.1-0097-256.png"
    ],
    "thumbnail_retina": [
-    "https://jkijewski.github.io/synbee/icons/synbee-1.3.0-0093-256.png",
-    "https://jkijewski.github.io/synbee/icons/synbee-1.3.0-0093-256.png"
+    "https://jkijewski.github.io/synbee/icons/synbee-1.3.1-0097-256.png",
+    "https://jkijewski.github.io/synbee/icons/synbee-1.3.1-0097-256.png"
    ],
    "snapshot": [
     "https://jkijewski.github.io/synbee/screenshots/devices.png",
@@ -29,7 +29,7 @@
    "qstart": false,
    "deppkgs": null,
    "conflictpkgs": null,
-   "changelog": "NAS backups include the Zigbee network: once you set a backup passphrase on the Gateway page (Include SynBee in your Synology backup), SynBee writes `network-backup.synbee` into its shared folder every day, with every gateway's network and the gateway settings, encrypted. A Hyper Backup of the shared folder then brings back the whole hub without pairing devices again; The install and upgrade wizards can restore the Zigbee network from `network-backup.synbee`, next to restoring the database; the Gateway page can restore it on a running hub, and asks before replacing a connected gateway's network; The Gateway and Status pages say when the Synology backup doesn't include SynBee's Zigbee network yet; a notification warns when writing the file has failed for more than two days; Fixed: an automation condition could keep the value of the device it was first set up with, so switch is ON was saved as switch is false and never met. Changing a condition's device or property now starts from that property's own values, a saved value the property never reports is shown as such, and an automation using one is flagged and can't be enabled; The Rooms page has Add room on its heading line, as Checks and Groups do; Upgrading: set the backup passphrase on the Gateway page, and keep it outside the NAS",
+   "changelog": "Rooms on the Devices, Actions, Automations and Light groups pages fold to their heading with a click; each page remembers its folded rooms in your browser; The arrows that set the order of rooms moved to each room's heading line on the Rooms page, where they are easy to find; Fixed: moving a room up or down changed the automatic colours of the rooms. A room's automatic colour is now picked once and kept; rooms keep the colours they have now",
    "maintainer": "Jacek Kijewski",
    "maintainer_url": "https://github.com/jkijewski/synbee",
    "distributor": "Jacek Kijewski",

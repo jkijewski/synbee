@@ -68,11 +68,18 @@ export const genericUI: FeatureUI = {
       );
     }
     const choices = valueChoices(prop);
+    // A saved value this property never has is shown as it is, not as the first choice the browser falls back to.
+    const foreign = value !== undefined && !choices.some((c) => c === value);
     return (
-      <select className="form-select form-select-sm" aria-label="Value" value={value === undefined ? '' : String(value)} onChange={(e) => onChange(choices.find((c) => String(c) === e.target.value))}>
+      <select className={`form-select form-select-sm${foreign ? ' is-invalid' : ''}`} aria-label="Value" value={value === undefined ? '' : foreign ? '__foreign__' : String(value)} onChange={(e) => onChange(choices.find((c) => String(c) === e.target.value))}>
         <option value="" disabled>
           choose…
         </option>
+        {foreign && (
+          <option value={'__foreign__'} disabled>
+            {JSON.stringify(value)} (never reported: choose again)
+          </option>
+        )}
         {choices.map((c) => (
           <option key={String(c)}>{String(c)}</option>
         ))}

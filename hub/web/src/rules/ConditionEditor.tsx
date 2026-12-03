@@ -1,6 +1,16 @@
-import { propertyLabel, type Choices, type Condition } from '../api';
+import { propertyLabel, valueChoices, type Choices, type Condition, type Property } from '../api';
 import { ValueInput } from '../Values';
 import { defaultCondition, DeviceSelect, Days, readable } from './RuleParts';
+
+type StateCondition = Extract<Condition, { type: 'state' }>;
+
+// A new device or property starts from its own first value: the old one may mean nothing to it (a door sensor's
+// false is never what a switch reports, which says "ON" or "OFF").
+function forProperty(c: StateCondition, device: string, p: Property | undefined): StateCondition {
+  const { forMinutes } = c;
+  const value = !p ? 0 : p.type === 'numeric' ? (p.min ?? 0) : (valueChoices({ ...p, valueToggle: undefined })[0] ?? 0);
+  return { type: 'state', device, property: p?.property ?? '', op: 'eq', value, ...(forMinutes !== undefined ? { forMinutes } : {}) };
+}
 
 // IF: one condition that must hold.
 export function ConditionEditor({ condition: c, choices, onChange, noChecks }: { condition: Condition; choices: Choices; onChange: (c: Condition) => void; noChecks?: boolean }) {
@@ -37,8 +47,8 @@ export function ConditionEditor({ condition: c, choices, onChange, noChecks }: {
         const p = props.find((x) => x.property === c.property);
         return (
           <>
-            <DeviceSelect all={choices.devices} devices={devices} value={c.device} onChange={(ieee) => onChange({ ...c, device: ieee, property: readable(choices.devices.find((d) => d.ieee === ieee))[0]?.property ?? '' })} />
-            <select className="form-select form-select-sm" aria-label="Property" value={c.property} onChange={(e) => onChange({ ...c, property: e.target.value })}>
+            <DeviceSelect all={choices.devices} devices={devices} value={c.device} onChange={(ieee) => onChange(forProperty(c, ieee, readable(choices.devices.find((d) => d.ieee === ieee))[0]))} />
+            <select className="form-select form-select-sm" aria-label="Property" value={c.property} onChange={(e) => onChange(forProperty(c, c.device, props.find((x) => x.property === e.target.value)))}>
               {props.map((x) => (
                 <option key={x.property} value={x.property}>
                   {propertyLabel(x, device?.labels)}

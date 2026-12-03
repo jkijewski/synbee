@@ -8,6 +8,7 @@ Package versions are `X.Y.Z-NNNN`: the release, and a build number that only goe
 - The install and upgrade wizards can restore the Zigbee network from `network-backup.synbee`, next to restoring the database; the Gateway page can restore it on a running hub, and asks before replacing a connected gateway's network
 - The Gateway and Status pages say when the Synology backup doesn't include SynBee's Zigbee network yet; a notification warns when writing the file has failed for more than two days
 - Upgrading: set the backup passphrase on the Gateway page, and keep it outside the NAS
+- Fixed: an automation condition could keep the value of the device it was first set up with, so "switch is ON" was saved as "switch is false" and never met. Changing a condition's device or property now starts from that property's own values, a saved value the property never reports is shown as such, and an automation using one is flagged and can't be enabled
 
 ## 1.2.1 (2 December 2026)
 

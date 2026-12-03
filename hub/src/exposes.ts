@@ -34,6 +34,23 @@ export function onStep(value: number, step: number, base = 0): boolean {
   return Math.abs(n - Math.round(n)) < 1e-6;
 }
 
+// Returns an error message if a condition or trigger could never see this value from the property, otherwise null:
+// an on/off switch reports "ON" or "OFF", never true or false, so a comparison with false is never met.
+export function checkReading(prop: ExposedProperty, value: unknown): string | null {
+  switch (prop.type) {
+    case 'binary': {
+      const allowed = [prop.valueOn, prop.valueOff].filter((v) => v !== undefined);
+      return allowed.some((v) => v === value) ? null : `${prop.property} is never ${JSON.stringify(value)}; it is ${allowed.map((v) => JSON.stringify(v)).join(' or ')}`;
+    }
+    case 'enum':
+      return (prop.values ?? []).includes(value as string) ? null : `${prop.property} is never ${JSON.stringify(value)}; it is one of ${(prop.values ?? []).join(', ')}`;
+    case 'numeric':
+      return typeof value === 'number' ? null : `${prop.property} is a number, not ${JSON.stringify(value)}`;
+    default:
+      return null;
+  }
+}
+
 // Returns an error message if the value can't be written to this property, otherwise null.
 export function checkValue(prop: ExposedProperty, value: unknown): string | null {
   if (!prop.writable) return `${prop.property} can't be set`;

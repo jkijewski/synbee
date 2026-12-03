@@ -93,6 +93,24 @@ describe('rule validation', () => {
     expect(rules.create({ name: 'ok', enabled: true, when: [button1], then: [toggle1] }).warnings).toEqual([]);
   });
 
+  it('refuses a condition or trigger value the property never reports, such as false for an ON/OFF switch', async () => {
+    const { db, rules } = await setup();
+    const isFalse = { type: 'state', device: SWITCH, property: 'state_l1', op: 'eq', value: false };
+    expect(() => rules.create({ name: 'x', enabled: true, when: [button1], if: { mode: 'all', conditions: [isFalse] }, then: [toggle1] })).toThrow(
+      /IF 1: .*state_l1 is never false; it is "ON" or "OFF"/,
+    );
+    expect(() => rules.create({ name: 'x', enabled: true, when: [{ type: 'state', device: SWITCH, property: 'state_l1', to: true }], then: [toggle1] })).toThrow(
+      /WHEN 1: .*state_l1 is never true/,
+    );
+    const ok = rules.create({ name: 'ok', enabled: true, when: [button1], if: { mode: 'all', conditions: [{ ...isFalse, value: 'OFF' }] }, then: [toggle1] });
+    expect(ok.warnings).toEqual([]);
+    // A rule saved before this check shows the problem instead of quietly never running.
+    const def = JSON.parse((db.prepare('SELECT definition_json FROM rules WHERE id = ?').get(ok.id) as { definition_json: string }).definition_json);
+    def.if.conditions[0].value = false;
+    db.prepare('UPDATE rules SET definition_json = ? WHERE id = ?').run(JSON.stringify(def), ok.id);
+    expect(rules.view(rules.get(ok.id)!).warnings).toEqual([expect.stringMatching(/IF 1: .*state_l1 is never false/)]);
+  });
+
   it('flags rules whose device disappeared, and refuses to enable rules whose devices have not moved yet', async () => {
     const { db, rules } = await setup();
     const rule = rules.create({ name: 'desk', enabled: true, when: [button1], then: [toggle1] });

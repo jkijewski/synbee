@@ -2,7 +2,7 @@ import type { Db } from './db.js';
 import type { Condition, Weekday } from './conditions.js';
 import { Devices } from './devices.js';
 import { checkValues } from './features/index.js';
-import { checkValue } from './exposes.js';
+import { checkReading, type ExposedProperty } from './exposes.js';
 import type { PressType } from './button-press.js';
 import { Actions, stepReadiness, type Readiness } from './actions.js';
 import { LightGroups } from './groups.js';
@@ -316,7 +316,8 @@ export function checkAgainstDevices(db: Db, zigbee: Pick<DeviceControl, 'knownDe
   const registry = new Devices(db);
   const known = (ieee: string) => registry.get(ieee) ?? undefined;
   const z = (ieee: string) => zigbee?.knownDevices().find((d) => d.id.toLowerCase() === ieee);
-  const checkProperty = (where: string, ieee: string, prop: string, value?: unknown, mustWrite = false) => {
+  // `check` looks at the value the rule uses with the property, when there is one.
+  const checkProperty = (where: string, ieee: string, prop: string, check?: (p: ExposedProperty) => string | null) => {
     const row = known(ieee);
     if (!row) return problems.push(`${where}: the device ${ieee} no longer exists`);
     const dev = z(ieee);
@@ -324,10 +325,8 @@ export function checkAgainstDevices(db: Db, zigbee: Pick<DeviceControl, 'knownDe
     if (row.status !== 'joined' || !dev?.definition) return;
     const p = dev.definition.capabilities.find((x) => x.property === prop);
     if (!p) return problems.push(`${where}: ${row.name} has no "${prop}"`);
-    if (mustWrite) {
-      const err = checkValue(p, value);
-      if (err) problems.push(`${where}: ${row.name}: ${err}`);
-    }
+    const err = check?.(p);
+    if (err) problems.push(`${where}: ${row.name}: ${err}`);
   };
   rule.when.forEach((t, i) => {
     const where = `WHEN ${i + 1}`;
@@ -340,13 +339,16 @@ export function checkAgainstDevices(db: Db, zigbee: Pick<DeviceControl, 'knownDe
       if (events.length === 0) return problems.push(`${where}: ${row.name} reports no button presses`);
       const ok = t.raw !== undefined ? events.some((e) => e.raw === t.raw) : events.some((e) => e.button === t.button && e.press === t.press);
       if (!ok) problems.push(`${where}: ${row.name} has no ${t.raw ?? `button ${t.button} ${t.press}`}`);
-    } else if (t.type === 'state') checkProperty(where, t.device, t.property);
+    } else if (t.type === 'state') checkProperty(where, t.device, t.property, t.to === undefined ? undefined : (p) => checkReading(p, t.to));
     else if (t.type === 'action' && !new Actions(db).get(t.action)) problems.push(`${where}: the action no longer exists`);
     else if (t.type === 'sensors' && !new SensorGroups(db).get(t.group)) problems.push(`${where}: the sensor group no longer exists`);
     else if (t.type === 'check' && !new Checks(db).get(t.check)) problems.push(`${where}: the check no longer exists`);
   });
   const checkCondition = (where: string, c: Condition) => {
-    if (c.type === 'state') checkProperty(where, c.device, c.property);
+    if (c.type === 'state') {
+      const values = c.op === 'between' && Array.isArray(c.value) ? c.value : [c.value];
+      checkProperty(where, c.device, c.property, (p) => values.map((v) => checkReading(p, v)).find((e) => e !== null) ?? null);
+    }
     if (c.type === 'group' && !new LightGroups(db).summary(c.group)) problems.push(`${where}: the light group no longer exists`);
     if (c.type === 'sensors' && !new SensorGroups(db).get(c.group)) problems.push(`${where}: the sensor group no longer exists`);
     if (c.type === 'check' && !new Checks(db).get(c.check)) problems.push(`${where}: the check no longer exists`);

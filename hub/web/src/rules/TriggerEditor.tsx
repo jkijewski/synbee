@@ -190,7 +190,7 @@ function StateTrigger({ t, choices, onChange }: { t: Extract<Trigger, { type: 's
   return (
     <>
       <DeviceSelect all={choices.devices} devices={devices} value={t.device} onChange={(ieee) => onChange({ type: 'state', device: ieee, property: readable(choices.devices.find((d) => d.ieee === ieee))[0]?.property ?? '' })} />
-      <select className="form-select form-select-sm" aria-label="Property" value={t.property} onChange={(e) => onChange({ ...base, property: e.target.value })}>
+      <select className="form-select form-select-sm" aria-label="Property" value={t.property} onChange={(e) => onChange({ type: 'state', device: t.device, property: e.target.value })}>
         {props.map((x) => (
           <option key={x.property} value={x.property}>
             {propertyLabel(x, device?.labels)}

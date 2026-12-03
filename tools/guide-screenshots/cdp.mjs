@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 export async function launch({ width = 1280, height = 860, scale = 2, port = 9333, mobile = false } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'synbee-cdp-'));
-  const chrome = spawn('google-chrome', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, '--no-first-run', '--lang=en-US', '--accept-lang=en-US', '--hide-scrollbars', '--force-color-profile=srgb', 'about:blank'], { stdio: 'ignore' });
+  const chrome = spawn('google-chrome', ['--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, '--no-first-run', '--ignore-certificate-errors', '--lang=en-US', '--accept-lang=en-US', '--hide-scrollbars', '--force-color-profile=srgb', 'about:blank'], { stdio: 'ignore' });
   let target;
   for (let i = 0; i < 50 && !target; i++) { await new Promise((r) => setTimeout(r, 200)); try { target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.type === 'page'); } catch {} }
   const ws = new WebSocket(target.webSocketDebuggerUrl);

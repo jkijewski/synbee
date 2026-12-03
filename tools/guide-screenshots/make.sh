@@ -11,8 +11,10 @@ SIM=1 SIM_LIGHTS=1 SIM_SENSORS=1 HUB_DATA="$WORK/data" HUB_INTERNAL_PORT=18190 H
 HUB=$!
 trap 'kill $HUB 2>/dev/null; rm -rf "$WORK"' EXIT
 sleep 8
-node "$HERE/populate.mjs" http://127.0.0.1:18190 "$(cat "$WORK/pw")"
-node "$HERE/shots.mjs" http://127.0.0.1:18190 "$WORK/pw" "$WORK/shots"
+# The hub serves its pages over HTTPS with its own certificate; this throwaway hub is trusted as it is.
+export NODE_TLS_REJECT_UNAUTHORIZED=0
+node "$HERE/populate.mjs" https://127.0.0.1:18190 "$(cat "$WORK/pw")"
+node "$HERE/shots.mjs" https://127.0.0.1:18190 "$WORK/pw" "$WORK/shots"
 python3 - "$WORK/shots" "$REPO/docs/images/guide" <<'PY'
 import glob, os, sys
 from PIL import Image

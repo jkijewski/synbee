@@ -4,7 +4,7 @@ import fs from 'node:fs';
 const require = createRequire(new URL('../../hub/package.json', import.meta.url));
 const QRCode = require('qrcode');
 const [base, pwFile, out] = process.argv.slice(2);
-// Usage: node shots.mjs http://127.0.0.1:18190 PASSWORD_FILE OUT_DIR
+// Usage: node shots.mjs https://127.0.0.1:18190 PASSWORD_FILE OUT_DIR
 fs.mkdirSync(out, { recursive: true });
 const b = await launch();
 const scrub = () => b.eval(`(() => { const names = { 'biurko robocze': 'Desk switch', 'Wireless Switch': 'Living room remote', salon_gora: 'Ceiling light', salon_polka: 'Shelf light', salon_regal: 'Corner lamp', front_door: 'Front door', bathroom_leak: 'Leak sensor', front_lock: 'Door lock', hall_motion: 'Hall motion', radiator: 'Radiator', desk_plug: 'Desk plug', living_climate: 'Climate sensor' }; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); for (let n = w.nextNode(); n; n = w.nextNode()) { if (names[n.nodeValue.trim()]) n.nodeValue = names[n.nodeValue.trim()]; n.nodeValue = n.nodeValue.replace(/127\\.0\\.0\\.1:18190/g, '192.168.1.20:8090').replace(/\\b(?:\\d{1,3}\\.){3}\\d{1,3}(:\\d+)?/g, (m, p) => m.startsWith('192.168.1.30') || m.startsWith('192.168.1.20') ? m : '192.168.1.20' + (p ?? '')).replace(/\\b18443\\b/g, '8443').replace(/\\b18190\\b/g, '8090'); } document.querySelectorAll('input').forEach((i) => { if (i.value === '18443') i.value = '8443'; if (i.placeholder) i.placeholder = i.placeholder.replace(/\\b18443\\b/g, '8443'); }); })()`);

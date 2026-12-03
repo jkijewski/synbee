@@ -2,6 +2,11 @@
 
 Package versions are `X.Y.Z-NNNN`: the release, and a build number that only goes up.
 
+## Unreleased
+
+- Rooms on the Devices, Actions, Automations and Light groups pages fold to their heading with a click; each page remembers its folded rooms in your browser
+- The arrows that set the order of rooms moved to each room's heading line on the Rooms page, where they are easy to find
+
 ## 1.3.0 (3 December 2026)
 
 - NAS backups include the Zigbee network: once you set a backup passphrase on the Gateway page (Include SynBee in your Synology backup), SynBee writes `network-backup.synbee` into its shared folder every day, with every gateway's network and the gateway settings, encrypted. A Hyper Backup of the shared folder then brings back the whole hub without pairing devices again

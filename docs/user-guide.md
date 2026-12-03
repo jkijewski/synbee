@@ -138,12 +138,13 @@ Open **Rooms** to add your rooms: type a name, press **Add room**, then pick an 
 - Each room lists its devices, light groups, actions and automations, so you see at a glance what belongs where.
 - **"In the app, for"** chooses which app users see this room.
 - **Make a light group of its lights** creates a light group from all the room's lights at once.
+- **The arrows** next to a room's device count move it up or down. Every page that lists things by room, and the phone app, shows the rooms in this order.
 
 Rooms only organise. Moving a device to another room never changes what an action or automation does.
 
 ## 8. Control a device
 
-The **Devices** page lists all devices by room. Anything that needs your attention, such as a leak, a low battery or a device that stopped answering, is shown at the top, alarms first.
+The **Devices** page lists all devices by room. Click a room's heading, or the arrow in front of it, to fold it to one line, and again to unfold it. The Actions, Automations and Light groups pages fold the same way. Each page remembers which rooms you folded, in this browser. Anything that needs your attention, such as a leak, a low battery or a device that stopped answering, is shown at the top, alarms first.
 
 ![The Devices page](images/guide/devices.png)
 

@@ -34,7 +34,8 @@ export function Groups() {
   const lights = choices.data ?? [];
   const [focus] = useHashId();
   useEffect(() => {
-    if (focus && groups) document.getElementById(`group-${focus}`)?.scrollIntoView({ block: 'center' });
+    // After a frame, so a folded room holding the group has unfolded.
+    if (focus && groups) requestAnimationFrame(() => document.getElementById(`group-${focus}`)?.scrollIntoView({ block: 'center' }));
   }, [focus, groups]);
 
   const load = useCallback(() => {
@@ -133,6 +134,8 @@ export function Groups() {
       )}
       {groups && groups.length === 0 && <p className="muted">No groups yet.</p>}
       <RoomSections
+        page="light-groups"
+        open={(g) => focus === String(g.id)}
         className="list"
         items={groups ?? []}
         rooms={rooms}

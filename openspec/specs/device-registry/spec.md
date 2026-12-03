@@ -74,7 +74,7 @@ The hub SHALL show each device's current state and send commands to it.
 - **THEN** the hub reports the command as failed
 
 ### Requirement: Rooms
-The hub SHALL keep a list of rooms, each with a name, an icon and a place in the order, and SHALL let the owner add, rename, reorder and delete them. Rooms from a Tuya import SHALL be reused rather than duplicated.
+The hub SHALL keep a list of rooms, each with a name, an icon and a place in the order, and SHALL let the owner add, rename, reorder and delete them. On the Rooms page, each room SHALL have up and down arrows on its heading line to move it one place, and the order SHALL be used wherever rooms are listed, including the phone app. Rooms from a Tuya import SHALL be reused rather than duplicated.
 
 #### Scenario: Imported rooms
 - **WHEN** the owner imports a Tuya export with the rooms "gabinet" and "salon"

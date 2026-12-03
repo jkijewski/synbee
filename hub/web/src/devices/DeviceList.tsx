@@ -3,14 +3,15 @@ import { api, ApiError, type DeviceRow, type Room } from '../api';
 import { Icon } from '../Icons';
 import { LightState } from '../LightState';
 import { ItemLink, RoomChips, useHashId } from '../Related';
-import { roomColors, RoomPhoto, roomStyle } from '../roomStyle';
+import { roomColors } from '../roomStyle';
+import { RoomSection, useFolded } from '../RoomSections';
 import { useApi } from '../useApi';
 import { AttentionCard } from './AttentionCard';
 import { EnergyTotal } from '../history/EnergyTotal';
 import { DeviceView } from './DeviceView';
 import { DeviceRoomMenu, MoveTo } from './RoomPickers';
 
-// The Devices page: devices grouped by room, with moving and adding to rooms in bulk.
+// The Devices page: devices grouped by room, each room folding, with moving and adding to rooms in bulk.
 export function Devices() {
   // Refreshed so light states and offline marks follow the devices.
   const devicesApi = useApi<DeviceRow[]>('/api/devices', { refreshMs: 8000 });
@@ -20,6 +21,7 @@ export function Devices() {
   const [selected, setSelected] = useHashId();
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [error, setError] = useState('');
+  const { folded, toggle } = useFolded('devices');
 
   const load = () => {
     devicesApi.reload();
@@ -59,18 +61,7 @@ export function Devices() {
       {sections
         .filter((s) => s.rows.length > 0)
         .map(({ room, rows }) => (
-          <section key={room?.id ?? 'none'} className="room-section" style={roomStyle(room ? colors.get(room.id) : undefined)}>
-            <h3 className="line">
-              {room && <RoomPhoto room={room} />}
-              <Icon name={room?.icon ?? 'help_center'} />
-              {room ? (
-                <ItemLink kind="room" id={room.id}>
-                  {room.name}
-                </ItemLink>
-              ) : (
-                'Not assigned'
-              )}
-            </h3>
+          <RoomSection key={room?.id ?? 'none'} room={room} color={room ? colors.get(room.id) : undefined} count={rows.length} folded={folded(room ? String(room.id) : 'none')} onToggle={() => toggle(room ? String(room.id) : 'none')}>
             <div className="table-wrap">
               <table className="table table-sm align-middle">
                 <tbody>
@@ -109,7 +100,7 @@ export function Devices() {
                 </tbody>
               </table>
             </div>
-          </section>
+          </RoomSection>
         ))}
     </div>
   );

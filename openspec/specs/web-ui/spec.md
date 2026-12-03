@@ -64,6 +64,14 @@ Each room on the Rooms page SHALL list, one per line and under separate headings
 - **WHEN** the owner opens the Rooms page
 - **THEN** "Living room" lists both actions, marked as drafts
 
+### Requirement: Folding rooms
+On the Devices, Actions, Automations and Light groups pages, each room's part of the list, including "Not assigned", SHALL fold to its heading and unfold again when the owner clicks the heading or its arrow, except on the room's name, which still opens the room. A folded room SHALL show how many items it holds. Each page SHALL remember its folded rooms in the browser between visits, apart from the other pages; a link to a light group SHALL unfold its rooms.
+
+#### Scenario: Folded after a visit
+- **GIVEN** the owner folded "Hall" on the Devices page
+- **WHEN** they open the Devices page again later in the same browser
+- **THEN** "Hall" is still folded, showing its number of devices, and "Hall" on the Actions page is not
+
 ### Requirement: Light groups by room
 The Light groups list SHALL be grouped by the rooms of each group's devices, like actions and automations, with "Not assigned" for groups without devices, and SHALL NOT allow moving groups between rooms.
 

@@ -74,7 +74,10 @@ export function Rooms() {
           Add room
         </button>
       </div>
-      <p className="muted">Every device has one main room. A device can also be shown in more rooms from its page, under "Also show in other rooms".</p>
+      <p className="muted">
+        Every device has one main room. A device can also be shown in more rooms from its page, under "Also show in other rooms". The arrows set the
+        order of the rooms, used on every page and in the app.
+      </p>
       {message && <p className={message.error ? 'text-danger' : 'text-success'}>{message.text}</p>}
       {rooms && rooms.length === 0 && <p className="muted">No rooms yet.</p>}
       <div className="list">
@@ -93,6 +96,16 @@ export function Rooms() {
                   {room.devices.length} device{room.devices.length === 1 ? '' : 's'}
                   {room.alsoDevices.length > 0 && `, ${room.alsoDevices.length} also shown here`}
                 </span>
+                {rooms.length > 1 && (
+                  <span className="line" style={{ gap: '0.25rem' }}>
+                    <button className="btn btn-outline-secondary btn-sm" title="Move up" aria-label={`Move ${room.name} up`} disabled={i === 0} onClick={() => move(i, -1)}>
+                      <Icon name="arrow_upward" />
+                    </button>
+                    <button className="btn btn-outline-secondary btn-sm" title="Move down" aria-label={`Move ${room.name} down`} disabled={i === rooms.length - 1} onClick={() => move(i, 1)}>
+                      <Icon name="arrow_downward" />
+                    </button>
+                  </span>
+                )}
               </div>
               <div className="line small">
                 {[...room.devices, ...room.alsoDevices].map((ieee) => (
@@ -108,12 +121,6 @@ export function Rooms() {
               <RoomRelated room={room} refresh={devices} />
               <MemberAccess kind="room" id={room.id} />
               <div className="line">
-                <button className="btn btn-outline-secondary btn-sm" aria-label={`Move ${room.name} up`} disabled={i === 0} onClick={() => move(i, -1)}>
-                  ↑
-                </button>
-                <button className="btn btn-outline-secondary btn-sm" aria-label={`Move ${room.name} down`} disabled={i === rooms.length - 1} onClick={() => move(i, 1)}>
-                  ↓
-                </button>
                 <button className="btn btn-outline-secondary btn-sm" onClick={() => setAdding(adding?.room === room.id ? null : { room: room.id, picked: [] })}>Add devices…</button>
                 <button className="btn btn-outline-secondary btn-sm" onClick={() => setEditing(editing === room.id ? null : room.id)}>Icon and colour</button>
                 <RoomPhotoControls room={room} onDone={load} onError={fail} />

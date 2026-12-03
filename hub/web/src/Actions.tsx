@@ -127,6 +127,7 @@ export function Actions() {
       {message && <p className={message.error ? 'text-danger' : 'text-success'}>{message.text}</p>}
       {actions && actions.length === 0 && <p className="muted">No actions yet.</p>}
       <RoomSections
+        page="actions"
         items={actions ?? []}
         rooms={rooms}
         roomsOf={(a) => membership?.actions[String(a.id)] ?? []}

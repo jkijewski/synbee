@@ -49,6 +49,7 @@ export function Rules() {
       {message && <p className={message.error ? 'text-danger' : 'text-success'}>{message.text}</p>}
       {rules && rules.length === 0 && <p className="muted">No rules yet.</p>}
       <RoomSections
+        page="automations"
         items={rules ?? []}
         rooms={roomList}
         className="list"

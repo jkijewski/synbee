@@ -67,14 +67,14 @@ export function Rooms() {
 
   return (
     <div className="card card-body mb-3">
-      <h2>Rooms</h2>
-      <p className="muted">Every device has one main room. A device can also be shown in more rooms from its page, under "Also show in other rooms".</p>
       <div className="line">
+        <h2 style={{ marginRight: 'auto' }}>Rooms</h2>
         <input className="form-control form-control-sm" aria-label="New room name" placeholder="New room, e.g. salon" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
         <button className="btn btn-primary btn-sm" disabled={!name.trim()} onClick={() => void call(() => api('POST', '/api/rooms', { name }), 'Room added.').then((ok) => ok && setName(''))}>
           Add room
         </button>
       </div>
+      <p className="muted">Every device has one main room. A device can also be shown in more rooms from its page, under "Also show in other rooms".</p>
       {message && <p className={message.error ? 'text-danger' : 'text-success'}>{message.text}</p>}
       {rooms && rooms.length === 0 && <p className="muted">No rooms yet.</p>}
       <div className="list">

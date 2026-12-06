@@ -113,7 +113,7 @@ export function buildInternalServer(deps: InternalServerDeps): FastifyInstance {
     zigbee,
     control,
     deps,
-    networks: deps.networks ?? (() => [{ id: 1, name: 'Gateway 1', zigbee, coordinator: deps.coordinator, gateway: deps.gateway, backup: deps.backup }]),
+    networks: deps.networks ?? (() => [{ id: 1, name: 'Gateway 1', zigbee, coordinator: deps.coordinator, gateway: deps.gateway, backup: deps.backup, swap: deps.swap }]),
     auth,
     home,
     devices,

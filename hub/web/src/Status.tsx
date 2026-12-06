@@ -40,6 +40,19 @@ interface CoordinatorState {
   backupIeee: string | null;
   sameIeee: boolean | null;
   info: Status['zigbee2mqtt']['info'];
+  /** A swap of a working gateway under way (0007). */
+  swap?: SwapState | null;
+}
+
+interface SwapState {
+  state: 'paused' | 'verifying';
+  ieee: string;
+  ieeeForms: { plain: string; colons: string };
+  oldAddress: string;
+  newAddress?: string;
+  startedAt: string;
+  backupFresh: boolean;
+  problem?: { seenIeee: string; at: string };
 }
 
 const toBase64 = async (file: File) => {
@@ -348,12 +361,21 @@ export function ReplacePanel({ state, onChange, network = 1 }: { state: Coordina
   const [address, setAddress] = useState('');
   const [oldDisconnected, setOldDisconnected] = useState(false);
   const [sameChipFamily, setSameChipFamily] = useState(false);
+  const [ieeeCopied, setIeeeCopied] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [passphrase, setPassphrase] = useState('');
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [found, setFound] = useState<Array<{ name: string; address: string }> | null>(null);
   const [searching, setSearching] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const swap = state?.swap ?? null;
+  // While a swap is under way, follow it: the backup written as Zigbee2MQTT stops, then the new gateway's check.
+  useEffect(() => {
+    if (!swap) return;
+    const t = setInterval(onChange, 5000);
+    return () => clearInterval(t);
+  }, [swap, onChange]);
   if (!state) return null;
 
   const find = async () => {
@@ -368,20 +390,46 @@ export function ReplacePanel({ state, onChange, network = 1 }: { state: Coordina
     }
   };
 
-  const replace = async () => {
+  const run = async (fn: () => Promise<string>) => {
     setMessage(null);
+    setBusy(true);
     try {
-      const r = await api<{ address: string; restarted: boolean }>('POST', onGateway('/api/coordinator/replace', network), { address, oldDisconnected, sameChipFamily });
-      setMessage({
-        text: r.restarted ? `Zigbee2MQTT is restarting with tcp://${r.address}. Check the result below in a minute.` : `Saved tcp://${r.address}; restart the package to use it.`,
-        error: false,
-      });
-      setTimeout(onChange, 15000);
+      setMessage({ text: await fn(), error: false });
       onChange();
+      setTimeout(onChange, 3000);
     } catch (err) {
       setMessage({ text: (err as ApiError).message, error: true });
+    } finally {
+      setBusy(false);
     }
   };
+  const pause = () =>
+    run(async () => {
+      await api('POST', onGateway('/api/coordinator/swap/pause', network));
+      return 'Zigbee is pausing. Zigbee2MQTT writes a fresh backup as it stops; wait for the tick below.';
+    });
+  const cancel = () => {
+    if (!window.confirm('Cancel the swap? Plug the old gateway back in first: Zigbee2MQTT starts on it again.')) return;
+    void run(async () => {
+      const r = await api<{ address: string }>('POST', onGateway('/api/coordinator/swap/cancel', network));
+      return `Swap cancelled. Zigbee2MQTT starts again on tcp://${r.address}.`;
+    });
+  };
+  const replace = () =>
+    run(async () => {
+      const r = await api<{ address: string; restarted: boolean; swap: boolean }>('POST', onGateway('/api/coordinator/replace', network), {
+        address,
+        oldDisconnected,
+        sameChipFamily,
+        ieeeCopied,
+      });
+      setTimeout(onChange, 15000);
+      if (!r.restarted) return `Saved tcp://${r.address}; restart the package to use it.`;
+      return r.swap
+        ? `Zigbee2MQTT is starting on tcp://${r.address}. SynBee checks that it carries the network's address, and pauses again if it doesn't.`
+        : `Zigbee2MQTT is restarting with tcp://${r.address}. Check the result below in a minute.`;
+    });
+
   const restore = async () => {
     if (!file) return;
     setMessage(null);
@@ -396,30 +444,12 @@ export function ReplacePanel({ state, onChange, network = 1 }: { state: Coordina
     }
   };
 
-  return (
-    <div className="card card-body mb-3">
-      <h2>Replace the gateway</h2>
-      <p className="muted small">
-        Only when the gateway (the Zigbee coordinator) has failed. Devices keep working without pairing again, because the network is restored from the
-        backup. A Zigbee network has exactly one coordinator; a second gateway for the same network isn't possible.
-      </p>
-      {state.backupIeee && state.info?.coordinator.ieee && (
-        <p className={state.sameIeee ? 'text-success' : 'text-danger'}>
-          {state.sameIeee
-            ? `The coordinator in use carries the network's address ${state.backupIeee}.`
-            : `The coordinator in use (${state.info.coordinator.ieee}) differs from the backup's (${state.backupIeee}): devices may need their reporting set up again under Devices.`}
-        </p>
-      )}
-      <ol className="small mb-3">
-        <li>Make sure you have a backup: the latest one is kept on the NAS; if this NAS lost its data, restore a downloaded one first (below).</li>
-        <li>Disconnect the old gateway for good. Two coordinators with the same network break it.</li>
-        <li>Connect a new one of the same kind (Silicon Labs chip, EmberZNet firmware, such as another SLZB-06MU), and reserve its address on the router.</li>
-        <li>Enter its address, or find it on the network, then confirm.</li>
-      </ol>
+  const addressPicker = (
+    <>
       <div className="row g-2 align-items-end mb-2">
         <div className="col-sm-6 col-lg-4">
           <label className="form-label small mb-1" htmlFor={`replace-address-${network}`}>
-            New gateway address (host:port)
+            New gateway address (host:port of its Zigbee radio)
           </label>
           <input
             id={`replace-address-${network}`}
@@ -446,23 +476,114 @@ export function ReplacePanel({ state, onChange, network = 1 }: { state: Coordina
           ))}
         </div>
       )}
-      <div className="form-check mb-1">
-        <input className="form-check-input" type="checkbox" id={`replace-old-${network}`} checked={oldDisconnected} onChange={(e) => setOldDisconnected(e.target.checked)} />
-        <label className="form-check-label" htmlFor={`replace-old-${network}`}>
-          The old gateway is disconnected for good
-        </label>
-      </div>
-      <div className="form-check mb-3">
-        <input className="form-check-input" type="checkbox" id={`replace-chip-${network}`} checked={sameChipFamily} onChange={(e) => setSameChipFamily(e.target.checked)} />
-        <label className="form-check-label" htmlFor={`replace-chip-${network}`}>
-          The new one has the same chip family (Silicon Labs, EmberZNet)
-        </label>
-      </div>
-      <div className="mb-4">
-        <button className="btn btn-primary btn-sm" disabled={!address || !oldDisconnected || !sameChipFamily} onClick={() => void replace()}>
-          Use the new gateway
-        </button>
-      </div>
+    </>
+  );
+  const tick = (id: string, checked: boolean, set: (v: boolean) => void, label: React.ReactNode) => (
+    <div className="form-check mb-1">
+      <input className="form-check-input" type="checkbox" id={`${id}-${network}`} checked={checked} onChange={(e) => set(e.target.checked)} />
+      <label className="form-check-label" htmlFor={`${id}-${network}`}>
+        {label}
+      </label>
+    </div>
+  );
+
+  return (
+    <div className="card card-body mb-3">
+      <h2>Replace the gateway</h2>
+      <p className="muted small">
+        Move the network to a new gateway, for a newer model or because the old one failed. Devices keep working without pairing again, because the new
+        gateway takes over the network from the backup. A Zigbee network has exactly one coordinator; a second gateway for the same network isn't possible.
+      </p>
+      {!swap && state.backupIeee && state.info?.coordinator.ieee && (
+        <p className={state.sameIeee ? 'text-success' : 'text-danger'}>
+          {state.sameIeee
+            ? `The coordinator in use carries the network's address ${state.backupIeee}.`
+            : `The coordinator in use (${state.info.coordinator.ieee}) differs from the backup's (${state.backupIeee}): devices may need their reporting set up again under Devices.`}
+        </p>
+      )}
+
+      {swap?.state === 'verifying' && (
+        <div className="alert alert-info small">
+          Starting on the new gateway (tcp://{swap.newAddress}). SynBee checks that it carries the network's address <code>{swap.ieee}</code> and pauses Zigbee
+          again if it doesn't. This takes up to a minute.
+        </div>
+      )}
+
+      {swap?.state === 'paused' && (
+        <>
+          <div className="alert alert-warning small">
+            Zigbee is paused for the swap: devices can't be switched or heard, and automations wait, until you finish below or cancel.
+          </div>
+          {swap.problem && (
+            <p className="text-danger">
+              The new gateway reported the address {swap.problem.seenIeee}, not the network's {swap.ieee}, so SynBee paused it again. Write the network's address
+              onto it (step 3), then use it again (step 4).
+            </p>
+          )}
+          <ol className="small mb-3">
+            <li className={swap.backupFresh ? 'text-success' : ''}>
+              {swap.backupFresh
+                ? `Fresh backup written (${new Date(swap.startedAt).toLocaleString()} or later).`
+                : 'Waiting for Zigbee2MQTT to write its backup as it stops…'}
+            </li>
+            <li>
+              Unplug the old gateway (power and cable). Keep it as it is, without a reset: it is your way back until the new one works.
+            </li>
+            <li>
+              Set up the new gateway: its Zigbee radio as coordinator (Silicon Labs, EmberZNet), its address reserved on the router. Then, in its own web page,
+              write the network's address onto its Zigbee radio: <code>{swap.ieeeForms.colons}</code> (or <code>{swap.ieeeForms.plain}</code>, as the page asks).
+              On SMLIGHT gateways that is under the Zigbee2MQTT and ZHA settings, "IEEE address" (see the gateway guide).
+            </li>
+            <li>Enter the new gateway's address and confirm.</li>
+          </ol>
+          {addressPicker}
+          {tick('replace-old', oldDisconnected, setOldDisconnected, 'The old gateway is unplugged')}
+          {tick('replace-ieee', ieeeCopied, setIeeeCopied, <>The new gateway carries the network's address {swap.ieee}</>)}
+          {tick('replace-chip', sameChipFamily, setSameChipFamily, 'It has the same chip family (Silicon Labs, EmberZNet)')}
+          <div className="d-flex gap-2 mt-2 mb-4">
+            <button className="btn btn-primary btn-sm" disabled={busy || !swap.backupFresh || !address || !oldDisconnected || !ieeeCopied || !sameChipFamily} onClick={() => void replace()}>
+              Use the new gateway
+            </button>
+            <button className="btn btn-outline-secondary btn-sm" disabled={busy} onClick={cancel}>
+              Cancel the swap
+            </button>
+          </div>
+        </>
+      )}
+
+      {!swap && (
+        <>
+          <h3 className="h5 mb-2">The gateway still works</h3>
+          <p className="small mb-2">
+            SynBee pauses Zigbee while the old gateway is connected, so the backup is up to the minute, and shows the network's address to copy onto the new one.
+            Have the new gateway connected to the network and its web page at hand: devices are paused until you finish, usually 10 to 20 minutes.
+          </p>
+          <div className="mb-4">
+            <button className="btn btn-primary btn-sm" disabled={busy || !state.connected || !state.info?.coordinator.ieee} onClick={() => void pause()}>
+              Pause Zigbee for the swap
+            </button>
+            {(!state.connected || !state.info?.coordinator.ieee) && <span className="muted small ms-2">Needs the gateway in use to be connected.</span>}
+          </div>
+          <h3 className="h5 mb-2">The gateway has failed</h3>
+          <ol className="small mb-3">
+            <li>Make sure you have a backup: the latest one is kept on the NAS; if this NAS lost its data, restore a downloaded one first (below).</li>
+            <li>Disconnect the old gateway for good. Two coordinators with the same network break it.</li>
+            <li>
+              Connect a new one of the same kind (Silicon Labs chip, EmberZNet firmware, such as an SLZB-06MU or SLZB-MR5U), reserve its address on the router,
+              and write the network's address{state.backupIeee ? '' : ' (shown on this page while the old gateway worked)'} onto it in its web page.
+            </li>
+            <li>Enter its address, or find it on the network, then confirm.</li>
+          </ol>
+          {addressPicker}
+          {tick('replace-old', oldDisconnected, setOldDisconnected, 'The old gateway is disconnected for good')}
+          {tick('replace-chip', sameChipFamily, setSameChipFamily, 'The new one has the same chip family (Silicon Labs, EmberZNet)')}
+          <div className="mt-2 mb-4">
+            <button className="btn btn-primary btn-sm" disabled={busy || !address || !oldDisconnected || !sameChipFamily} onClick={() => void replace()}>
+              Use the new gateway
+            </button>
+          </div>
+        </>
+      )}
       <div className="border-top pt-3">
         <h3 className="h5 mb-2">Restore a downloaded backup</h3>
         <p className="small mb-3">For a fresh install or a new NAS. It replaces Zigbee2MQTT's network data; the current data is kept aside in the private folder.</p>

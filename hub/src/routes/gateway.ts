@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify';
 import { AuthError } from '../auth.js';
 import { BackupError, sameIeee } from '../backup.js';
 import { CoordinatorError } from '../coordinator.js';
+import { raiseFrameCounter, SwapError } from '../gateway-swap.js';
 import { discoverCoordinators, GatewayError } from '../gateway.js';
 import { tailLog } from '../logs.js';
 import { MAX_PAIRING_MINUTES, MAX_PAIRING_SECONDS } from '../adapters/zigbee2mqtt/bridge.js';
@@ -204,7 +205,7 @@ export function registerGatewayRoutes(app: FastifyInstance, ctx: RouteContext): 
     try {
       return await fn();
     } catch (err) {
-      if (err instanceof BackupError || err instanceof CoordinatorError || err instanceof AuthError || err instanceof GatewayError) return reply.code(err.status).send({ error: err.message });
+      if (err instanceof BackupError || err instanceof CoordinatorError || err instanceof AuthError || err instanceof GatewayError || err instanceof SwapError) return reply.code(err.status).send({ error: err.message });
       throw err;
     }
   };
@@ -336,6 +337,8 @@ export function registerGatewayRoutes(app: FastifyInstance, ctx: RouteContext): 
       backupIeee,
       // Whether the coordinator in use carries the network's original IEEE address, as copied by a restore.
       sameIeee: backupIeee && currentIeee ? sameIeee(backupIeee, currentIeee) : null,
+      // A swap of a working gateway under way (0007), or null.
+      swap: n.swap?.status() ?? null,
     };
     }),
   );
@@ -349,14 +352,48 @@ export function registerGatewayRoutes(app: FastifyInstance, ctx: RouteContext): 
       return result;
     }),
   );
-  app.post<{ Body: { address?: unknown; oldDisconnected?: unknown; sameChipFamily?: unknown } }>('/api/coordinator/replace', async (req, reply) =>
+  app.post<{ Body: { address?: unknown; oldDisconnected?: unknown; sameChipFamily?: unknown; ieeeCopied?: unknown } }>('/api/coordinator/replace', async (req, reply) =>
     backupReply(reply, () => {
       const n = pick(req);
       if (!n.coordinator) throw new CoordinatorError('Not available on this hub', 404);
+      const address = n.coordinator.checkReplacement(req.body ?? {});
+      const swap = n.swap?.get() ?? null;
+      if (swap && req.body?.ieeeCopied !== true) throw new CoordinatorError(`Confirm that the new gateway carries the network's address ${swap.ieee}`);
+      // The new radio takes the network from the backup; its frames must count on from above the old gateway's last.
+      const counter = raiseFrameCounter(n.backup?.dataDir() ?? null);
+      if (counter) console.log(`hub: gateway ${n.id}: network frame counter in the backup raised from ${counter.from} to ${counter.to}`);
+      if (swap) n.swap!.resume(address);
       const result = n.coordinator.replace(req.body ?? {});
       hardening.reset(n.id);
+      // The saved login was for the old unit's web page.
+      deps.gatewayLogins?.clear(n.id);
       console.log(`hub: coordinator address of gateway ${n.id} changed to ${result.address}`);
-      return result;
+      return { ...result, swap: Boolean(swap) };
+    }),
+  );
+  // Swapping a working gateway (0007): pause Zigbee2MQTT while the old one still answers, so the backup is fresh.
+  app.post('/api/coordinator/swap/pause', async (req, reply) =>
+    backupReply(reply, () => {
+      const n = pick(req);
+      if (!n.coordinator || !n.swap) throw new CoordinatorError('Not available on this hub', 404);
+      const info = n.zigbee?.bridgeInfo() ?? null;
+      const state = n.swap.pause({
+        ieee: info?.coordinator.ieee ?? null,
+        online: n.zigbee?.gatewayOnline() === true,
+        address: n.coordinator.address(),
+        firmware: info?.coordinator.firmware ?? null,
+      });
+      console.log(`hub: gateway ${n.id} paused for a gateway swap; network address ${state.ieee}`);
+      return { swap: n.swap.status(), restarted: n.coordinator.restart() };
+    }),
+  );
+  app.post('/api/coordinator/swap/cancel', async (req, reply) =>
+    backupReply(reply, () => {
+      const n = pick(req);
+      if (!n.coordinator || !n.swap) throw new CoordinatorError('Not available on this hub', 404);
+      n.swap.cancel();
+      console.log(`hub: gateway swap of gateway ${n.id} cancelled; Zigbee2MQTT runs with ${n.coordinator.address()}`);
+      return { address: n.coordinator.address(), restarted: n.coordinator.restart() };
     }),
   );
   // Asks a device to set up its reporting again, for devices that went quiet after a coordinator replacement.

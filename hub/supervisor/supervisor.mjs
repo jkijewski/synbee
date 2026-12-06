@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
-import { applyPendingRestore, networkIds, suffix, coordinatorAddress, gatewaySettings, migrateZ2mData, z2mEnv } from './z2m.mjs';
+import { applyPendingRestore, networkIds, suffix, coordinatorAddress, gatewaySettings, migrateZ2mData, swapPaused, z2mEnv } from './z2m.mjs';
 
 const here = import.meta.dirname;
 const env = process.env;
@@ -153,9 +153,11 @@ function configureZ2m() {
   for (const network of wanted) {
     const svc = z2mService(network);
     const coordinator = coordinatorAddress(secretsDir, env.HUB_COORDINATOR, network);
-    svc.enabled = coordinator !== '' && fs.existsSync(path.join(z2mDir, 'index.js'));
+    const paused = swapPaused(secretsDir, network);
+    svc.enabled = coordinator !== '' && !paused && fs.existsSync(path.join(z2mDir, 'index.js'));
     svc.env = z2mEnv({ dataDir: svc.dataDir, coordinator, mqttPort: ports.mqtt, mqttPassword, gateway: gatewaySettings(secretsDir, network), network });
     if (!coordinator) log(`${svc.name} not started: no coordinator address set`);
+    else if (paused) log(`${svc.name} paused for a gateway swap (continue or cancel it on the Gateway page)`);
     else if (!svc.enabled) log(`${svc.name} not started: not found in ${z2mDir}`);
     else log(`${svc.name} uses coordinator tcp://${coordinator}`);
   }
@@ -232,6 +234,11 @@ function start(svc) {
       svc.restartNow = false;
       svc.delayMs = 1000;
       start(svc);
+      return;
+    }
+    // Stopped on purpose: its gateway was removed or paused for a swap.
+    if (svc.enabled === false) {
+      log(`${svc.name} stopped (code ${code}, signal ${signal})`);
       return;
     }
     if (Date.now() - startedAt > 60000) svc.delayMs = 1000;

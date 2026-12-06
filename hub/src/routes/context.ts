@@ -24,6 +24,7 @@ import type { DeviceControl, GroupControl } from '../ports.js';
 import type { CoordinatorBackup } from '../backup.js';
 import type { NetworkBackup } from '../network-backup.js';
 import type { Coordinator } from '../coordinator.js';
+import type { GatewaySwap } from '../gateway-swap.js';
 import type { discoverCoordinators, Gateway } from '../gateway.js';
 import type { HomeNetwork } from '../network.js';
 
@@ -46,6 +47,8 @@ export interface NetworkRuntime {
   coordinator?: Coordinator;
   gateway?: Gateway;
   backup?: CoordinatorBackup;
+  /** Swapping a working gateway for a new one (0007). */
+  swap?: GatewaySwap;
 }
 
 /** Adding, renaming and removing gateways; the composition root starts and stops their bridges. */
@@ -77,6 +80,7 @@ export interface InternalServerDeps {
   /** Finds coordinators on the network; replaceable in tests. */
   discover?: typeof discoverCoordinators;
   coordinator?: Coordinator;
+  swap?: GatewaySwap;
   /** Folder for room photos, in the data folder. */
   photoDir?: string;
   /** Folder with the package's logs, readable by the owner through the internal listener. */

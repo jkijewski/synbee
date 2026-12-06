@@ -18,6 +18,7 @@ import { RuleEngine } from './rule-engine.js';
 import { CoordinatorBackup } from './backup.js';
 import { NetworkBackup } from './network-backup.js';
 import { Coordinator } from './coordinator.js';
+import { GatewaySwap } from './gateway-swap.js';
 import { Gateway } from './gateway.js';
 import { APP_ACCESS_KEY, defaultAppAccess, HOME_NETWORKS_KEY, Settings } from './settings.js';
 import { Devices } from './devices.js';
@@ -85,17 +86,41 @@ async function main(): Promise<void> {
   sources.on('device-joined', (d: { ieee: string; name: string }) => console.log(`hub: device joined ${d.ieee} as "${d.name}"`));
   sources.on('warning', (msg: string) => console.warn(`hub: ${msg}`));
   const runtimes = new Map<number, NetworkRuntime & { zigbee: ZigbeeBridge }>();
+  // Set once notifications exist; bridges report only after connecting to MQTT, later than that.
+  let notify: Notifications['notify'] = () => null;
   const startNetwork = (id: number) => {
     const bridge = new ZigbeeBridge(db, config.mqttUrl, networkTopic(id));
     void bridge.start().then(() => console.log(`hub: connected to MQTT for gateway ${id}`));
     sources.add({ id, source: bridge });
+    const z2mDir = z2mData ? `${z2mData}${networkSuffix(id)}` : null;
+    const swap = new GatewaySwap(config.secretsDir, z2mDir, id);
+    // A gateway swap (0007): the new gateway must carry the network's address; if not, Zigbee2MQTT pauses again.
+    bridge.on('info', (info: { coordinator: { ieee: string | null } }) => {
+      const expected = swap.get()?.ieee;
+      const result = swap.onCoordinator(info.coordinator.ieee);
+      const name = networks.get(id)?.name ?? `Gateway ${id}`;
+      if (result === 'done') {
+        console.log(`hub: gateway swap of gateway ${id} done; the new gateway carries ${expected}`);
+        notify({ level: 'info', title: `Gateway "${name}" replaced`, body: `The new gateway carries the network's address ${expected}. Devices find it within minutes; battery devices when they next wake up.`, dedupeKey: `swap-${id}` });
+      } else if (result === 'mismatch') {
+        console.warn(`hub: gateway swap of gateway ${id}: the new gateway reports ${info.coordinator.ieee}, not ${expected}; Zigbee2MQTT paused again`);
+        notify({
+          level: 'alarm',
+          title: `Gateway "${name}": network address not copied`,
+          body: `The new gateway reports ${info.coordinator.ieee}, not the network's ${expected}. SynBee paused Zigbee again. Write ${expected} onto the new gateway in its web page, then continue on the Gateway page.`,
+          dedupeKey: `swap-${id}`,
+        });
+        restartZigbee2mqtt();
+      }
+    });
     runtimes.set(id, {
       id,
       name: networks.get(id)?.name ?? `Gateway ${id}`,
       zigbee: bridge,
       coordinator: new Coordinator(config.secretsDir, process.env.HUB_COORDINATOR ?? '', restartZigbee2mqtt, id),
       gateway: new Gateway(config.secretsDir, bridge, id),
-      backup: new CoordinatorBackup(z2mData ? `${z2mData}${networkSuffix(id)}` : null, settings, undefined, id),
+      backup: new CoordinatorBackup(z2mDir, settings, undefined, id),
+      swap,
     });
   };
   for (const n of networks.list()) startNetwork(n.id);
@@ -128,6 +153,7 @@ async function main(): Promise<void> {
   const history = new History(db);
   const energy = new Energy(db);
   const notifications = new Notifications(db);
+  notify = (input) => notifications.notify(input);
   const alertPause = new AlertPause(db);
   const chat = new SynologyChat(config.secretsDir, undefined, () => alertPause.current());
   notifications.addChannel(chat);

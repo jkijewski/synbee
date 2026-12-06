@@ -161,6 +161,11 @@ export class CoordinatorBackup {
     };
   }
 
+  /** Zigbee2MQTT's data folder of this gateway, or null when Zigbee2MQTT isn't part of this hub. */
+  dataDir(): string | null {
+    return this.z2mDataDir;
+  }
+
   /** The coordinator IEEE address recorded in the backup; the only field read from it. */
   backupIeee(): string | null {
     const file = this.file('coordinator_backup.json');

@@ -56,7 +56,7 @@ Many homes already have a Synology NAS that is always on. SynBee turns it into t
 
 **Recovering a lost NAS.** Restore SynBee's shared folder with Hyper Backup, install SynBee, and tick both restore options in the wizard with the backup passphrase: devices, rooms, automations and the Zigbee network come back, and devices carry on without pairing again (see [installation](installation.md#restoring-from-a-backup)).
 
-**Recovering from a failed coordinator.** Disconnect the old unit, connect a new one of the same kind, and run "Replace the gateway" on the Gateway page (see [setting up the gateway](gateway-setup.md#taking-over-an-existing-network-restore-the-backup)). The network is restored from the backup, and devices carry on without pairing again.
+**Moving to a new gateway.** For a newer model or after a failure: run "Replace the gateway" on the Gateway page (see [setting up the gateway](gateway-setup.md#moving-your-network-to-a-new-gateway)). With a working gateway, SynBee pauses Zigbee so the backup is up to the minute and shows the network's address to copy onto the new one; with a failed one, the latest backup on the NAS is used. The new gateway takes over the network from the backup, SynBee checks that it carries the network's address, and devices carry on without pairing again.
 
 ## Scope
 

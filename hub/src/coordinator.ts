@@ -46,11 +46,17 @@ export class Coordinator {
     return this.network === 1 && validAddress(this.wizardAddress) ? this.wizardAddress : '';
   }
 
-  replace(input: { address?: unknown; oldDisconnected?: unknown; sameChipFamily?: unknown }): { address: string; restarted: boolean } {
+  /** The replacement's address, once the owner confirmed what a replacement needs; throws otherwise. */
+  checkReplacement(input: { address?: unknown; oldDisconnected?: unknown; sameChipFamily?: unknown }): string {
     if (input.oldDisconnected !== true) throw new CoordinatorError('Confirm that the old coordinator is disconnected for good: two coordinators with one network break it');
     if (input.sameChipFamily !== true) throw new CoordinatorError('Confirm that the new coordinator has the same chip family (Silicon Labs, EmberZNet)');
     const address = typeof input.address === 'string' ? input.address.trim() : '';
     if (!validAddress(address)) throw new CoordinatorError('Use host:port, for example 192.168.1.50:6638');
+    return address;
+  }
+
+  replace(input: { address?: unknown; oldDisconnected?: unknown; sameChipFamily?: unknown }): { address: string; restarted: boolean } {
+    const address = this.checkReplacement(input);
     fs.mkdirSync(this.secretsDir, { recursive: true, mode: 0o700 });
     fs.writeFileSync(this.file, `${address}\n`, { mode: 0o600 });
     return { address, restarted: this.restartZigbee2mqtt() };

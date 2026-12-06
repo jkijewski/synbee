@@ -80,7 +80,7 @@ Back up that shared folder with Hyper Backup or snapshots, like any other. Keep 
 2. In Package Center, install the SynBee package again (the same or a newer version). In the wizard's **Admin password** step, enter a new admin password, tick **Restore the database from hub-backup.db**, tick **Restore the Zigbee network from network-backup.synbee** and enter the backup passphrase.
 3. SynBee puts the Zigbee network back before any gateway connects, then starts with the restored data; the Gateway page shows whether the network restore worked. Devices carry on without pairing again. What it replaced is kept in the package's folder. Pair the phones again on the **App users** page.
 
-Either restore works on its own. The Gateway page's **Include SynBee in your Synology backup** section can also restore `network-backup.synbee` on a running hub, from the data folder or a copy on your computer; if a gateway is already connected, it asks before replacing its network. A single gateway's network can also be restored from a downloaded coordinator backup ([setting up the gateway](gateway-setup.md#taking-over-an-existing-network-restore-the-backup)).
+Either restore works on its own. The Gateway page's **Include SynBee in your Synology backup** section can also restore `network-backup.synbee` on a running hub, from the data folder or a copy on your computer; if a gateway is already connected, it asks before replacing its network. A single gateway's network can also be restored from a downloaded coordinator backup ([setting up the gateway](gateway-setup.md#moving-your-network-to-a-new-gateway)).
 
 ## Uninstalling
 

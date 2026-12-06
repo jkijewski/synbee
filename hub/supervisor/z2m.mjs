@@ -29,6 +29,18 @@ export function coordinatorAddress(secretsDir, fromWizard, network = 1) {
   return validCoordinator(wizard) ? wizard : '';
 }
 
+/**
+ * Whether the hub paused this gateway's Zigbee2MQTT for a gateway swap (0007, src/gateway-swap.ts): the old gateway
+ * is being unplugged and the new one prepared, so Zigbee2MQTT must not reach for either until the owner continues.
+ */
+export function swapPaused(secretsDir, network = 1) {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(secretsDir, `swap${suffix(network)}.json`), 'utf8'))?.state === 'paused';
+  } catch {
+    return false;
+  }
+}
+
 export const ADAPTERS = ['ember', 'zstack', 'deconz', 'zigate', 'zboss'];
 
 /**

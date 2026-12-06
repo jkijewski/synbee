@@ -137,7 +137,7 @@ describe('replacing the coordinator', () => {
     expect((await app.inject({ method: 'POST', url, headers, payload: { ...good, sameChipFamily: false } })).json().error).toMatch(/EmberZNet/);
     expect((await app.inject({ method: 'POST', url, headers, payload: { ...good, address: 'nope' } })).statusCode).toBe(400);
     expect((await app.inject({ method: 'GET', url: '/api/coordinator', headers })).json()).toMatchObject({ address: '192.168.1.50:6638', backupIeee: '0x00124b0000000001' });
-    expect((await app.inject({ method: 'POST', url, headers, payload: good })).json()).toEqual({ address: '192.168.1.141:6638', restarted: true });
+    expect((await app.inject({ method: 'POST', url, headers, payload: good })).json()).toEqual({ address: '192.168.1.141:6638', restarted: true, swap: false });
     expect(restarts).toEqual(['restart']);
     expect((await app.inject({ method: 'GET', url: '/api/coordinator', headers })).json().address).toBe('192.168.1.141:6638');
     expect(coordinatorAddress(secrets, '192.168.1.50:6638')).toBe('192.168.1.141:6638');

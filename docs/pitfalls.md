@@ -36,6 +36,7 @@ Real devices and platforms differ from their descriptions. Each of these is hand
 - **A device that is off can't change its groups.** Group members are changed one by one, and the error names those that didn't answer ([0009](decisions/0009-device-commands.md)).
 - **A lost gateway is silent.** Without its coordinator, Zigbee2MQTT keeps restarting in the background. The header light, the attention list and a notification after two minutes show it, and the supervisor logs why a process exited ([0007](decisions/0007-gateway-backup-and-replacement.md), [0003](decisions/0003-supervisor-and-processes.md)).
 - **Ember backups store the IEEE address reversed.** Coordinator addresses are compared in either byte order ([0007](decisions/0007-gateway-backup-and-replacement.md)).
+- **A restored Ember network keeps neither the coordinator's address nor a safe frame counter.** Zigbee2MQTT writes the backup's network onto a new radio but not its IEEE address, and uses the backup's frame counter as it is. The owner copies the address in the gateway's web page; SynBee checks it when Zigbee2MQTT reports, and raises the counter before the new radio starts ([0007](decisions/0007-gateway-backup-and-replacement.md)).
 - **The SLZB serves its page shell without a login.** Only its settings requests (`/api2`) ask for one, so the web page check probes those. Its Security page leaves out empty fields and boxes that are off ([0007](decisions/0007-gateway-backup-and-replacement.md)).
 
 ### Security

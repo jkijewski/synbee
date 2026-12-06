@@ -2,6 +2,12 @@
 
 Package versions are `X.Y.Z-NNNN`: the release, and a build number that only goes up.
 
+## 1.4.0 (unreleased)
+
+- Moving to a new gateway while the old one still works, for example from an SLZB-06MU to an SLZB-MR5U, without pairing devices again: **Replace the gateway → Pause Zigbee for the swap** stops Zigbee2MQTT while the old gateway is connected, so the backup is up to the minute, and shows the network's coordinator address (IEEE) to copy onto the new gateway. After **Use the new gateway**, SynBee checks that the new gateway carries that address, and pauses Zigbee again with an alarm if it doesn't. The swap can be cancelled until then
+- Replacing a gateway raises the network frame counter in the backup before the new radio starts, so devices accept its frames straight away; the saved web login of the old unit is forgotten
+- The gateway guide covers two-radio gateways (SLZB-MR5U) and moving a network to a new gateway step by step
+
 ## 1.3.1 (3 December 2026)
 
 - Rooms on the Devices, Actions, Automations and Light groups pages fold to their heading with a click; each page remembers its folded rooms in your browser

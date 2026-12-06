@@ -361,6 +361,26 @@ A network gateway obeys anyone on your network who connects to it, and its own w
 
 If SynBee loses the connection to the gateway, the Gateway light turns red, and after two minutes you get a notification.
 
+### Moving to a new gateway
+
+You can move your Zigbee network to a new gateway, for a newer model or because the old one broke, without pairing any device again. The new gateway must have the same kind of radio chip (Silicon Labs, EmberZNet), such as an SLZB-06MU or SLZB-MR5U. Your devices, rooms, groups, actions and automations all stay as they are.
+
+The one thing you do by hand is copy your network's **coordinator address** (IEEE) onto the new gateway, in its own web page. Devices recognise their gateway by it, and door and water sensors send their alarms to it. SynBee tells you the address and checks it.
+
+**When the old gateway still works:**
+
+1. Set the new gateway up on your network ([Setting up the gateway](gateway-setup.md), steps 1 to 3): Ethernet, a reserved address, its radio as Zigbee coordinator.
+2. On **Administration → Gateway → Replace the gateway**, choose **Pause Zigbee for the swap**. Wait for the green **Fresh backup written**. From now on your Zigbee devices don't react until you finish; wall switches still work.
+3. Unplug the old gateway, power and cable. Don't reset it yet.
+4. In the new gateway's web page, write the address SynBee shows onto its Zigbee radio, and read it back to check ([how](gateway-setup.md#moving-your-network-to-a-new-gateway)).
+5. Back in SynBee, enter the new gateway's address (for example `192.168.1.30:6638`), tick the three boxes and choose **Use the new gateway**.
+
+Within a minute, SynBee connects and checks the address. When it matches, a notification says **Gateway replaced**, and your devices answer again; battery sensors and remotes when they next wake up. If the address doesn't match, SynBee pauses Zigbee again and tells you what to fix. Until step 5 you can **Cancel the swap** and carry on with the old gateway.
+
+Afterwards, make the new gateway safe as above: set its web login, enter it in SynBee, and switch the protections on. Erase the old gateway before using it again elsewhere: it still holds your network.
+
+**When the old gateway has failed:** use **The gateway has failed** in the same section. SynBee uses the latest backup on the NAS; write the coordinator address onto the new gateway first (it is shown on the Gateway page, and in your notes).
+
 ## 16. Backups, updates and the Status page
 
 ![The Status page](images/guide/status.png)
@@ -378,6 +398,8 @@ If SynBee loses the connection to the gateway, the Gateway light turns red, and 
 **A device shows "not recognised".** Open it and choose **Read its details again** while it is awake (press a button on battery devices). If it still isn't recognised, it may not be supported yet.
 
 **A device stopped answering.** Check its power or batteries. Battery devices report only now and then, so they may look quiet for a while. A mains-powered device far from others may need a plug or bulb in between.
+
+**After moving to a new gateway, a device doesn't answer.** Mains-powered devices find the new gateway within minutes. Press a button on remotes and battery sensors to wake them. If one stays quiet for an hour, open its page and choose to set up its reporting again; pairing again is the last resort.
 
 **The Gateway light is red.** Check that the gateway has power and its network cable, and that its address hasn't changed. On the Gateway page, **Restart Zigbee connection**.
 

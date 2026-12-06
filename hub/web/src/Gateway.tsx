@@ -28,7 +28,7 @@ interface MapData {
 }
 
 const ADAPTERS: Array<[string, string]> = [
-  ['ember', 'Silicon Labs, EmberZNet (SLZB-06M/MU, SkyConnect)'],
+  ['ember', 'Silicon Labs, EmberZNet (SLZB-06M/MU, SLZB-MR5U, SkyConnect)'],
   ['zstack', 'Texas Instruments, Z-Stack (SLZB-06, CC2652)'],
   ['deconz', 'dresden elektronik, deCONZ (ConBee, RaspBee)'],
   ['zigate', 'ZiGate'],

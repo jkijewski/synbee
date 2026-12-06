@@ -531,8 +531,9 @@ export function ReplacePanel({ state, onChange, network = 1 }: { state: Coordina
             </li>
             <li>
               Set up the new gateway: its Zigbee radio as coordinator (Silicon Labs, EmberZNet), its address reserved on the router. Then, in its own web page,
-              write the network's address onto its Zigbee radio: <code>{swap.ieeeForms.colons}</code> (or <code>{swap.ieeeForms.plain}</code>, as the page asks).
-              On SMLIGHT gateways that is under the Zigbee2MQTT and ZHA settings, "IEEE address" (see the gateway guide).
+              write the network's address onto its Zigbee radio: <code>{swap.ieee}</code> (some pages ask for it as <code>{swap.ieeeForms.colons}</code> or{' '}
+              <code>{swap.ieeeForms.plain}</code>). On SMLIGHT gateways: Z2M and ZHA → Adapter IEEE address change → "Flash custom IEEE address" of the Zigbee
+              radio, then "Read current IEEE" to check it.
             </li>
             <li>Enter the new gateway's address and confirm.</li>
           </ol>

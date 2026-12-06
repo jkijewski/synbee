@@ -59,6 +59,19 @@ On 30 November 2026, on Virtual DSM (DSM 7.2.2-72806 Update 10), with a preview 
 | Update from the source (to 1.1.1-0082, then a test build 1.1.1-0083) | The upgrade wizard's admin password step was shown, the update succeeded, and the hub kept its data (`/api/health`: same schema, admin user kept). |
 | GitHub release link with DSM's query parameters | `…/releases/download/v1.1.0/synbee-1.1.0-0081-x86_64.spk?unique=…&mode=install` redirects to the file, 200, full size. |
 
+## Checks done for 1.4.0
+
+On 6 December 2026, on a real DS220+ (DSM 7.4.1) with 1.4.0-0098. The published 1.4.0-0100 differs from it only in the guides and in texts on the Gateway page, and was not installed before publishing.
+
+| Check | Result |
+| --- | --- |
+| Upgrade 1.3.1 → 1.4.0 (Manual Install) | Succeeded; Zigbee2MQTT restarted on the SLZB-06MU within seconds and the Gateway page showed the new "Pause Zigbee for the swap". |
+| Gateway swap SLZB-06MU → SLZB-MR5U (EmberZNet 8.0.2 → 7.4.2) | Pause wrote a fresh backup; the network address was written onto the MR5U's radio 1 in SLZB-OS and read back; after "Use the new gateway", SynBee connected to the MR5U, confirmed the address and ended the swap with its notification. Same channel, PAN ID and extended PAN ID; all 15 devices online, none paired again; lights and the door sensor checked by hand. |
+| Hardening on the SLZB-MR5U (SLZB-OS build 20260322) | SynBee read the Security page with the owner's login, set the socket whitelist to the NAS and the web page off while connected; SynBee stayed connected. |
+| Tests | 321 tests pass, typecheck clean. The mDNS discovery test needs multicast to reach the test machine itself; it fails on a Wi-Fi laptop with a firewall and passes elsewhere. |
+
+Not checked for 1.4.0: the Virtual DSM steps (install from the source, uninstall, Security Advisor). The package's other parts are unchanged from 1.3.1.
+
 ## Checks done for 1.1.0
 
 On 25 November 2026, on Virtual DSM (DSM 7.2.2-72806, `x86_64`), with the published `synbee-1.1.0-0081-x86_64.spk` (sha256 checked). The test VM's coordinator address points at nothing, so it never reaches a real gateway.

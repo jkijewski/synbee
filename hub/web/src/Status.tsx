@@ -497,7 +497,8 @@ export function ReplacePanel({ state, onChange, network = 1 }: { state: Coordina
       {!swap && state.backupIeee && state.info?.coordinator.ieee && (
         <p className={state.sameIeee ? 'text-success' : 'text-danger'}>
           {state.sameIeee
-            ? `The coordinator in use carries the network's address ${state.backupIeee}.`
+            ? // The backup's own copy can be in reversed byte order (sameIeee); this is the one to write onto a new gateway.
+              `The coordinator in use carries the network's address ${state.info.coordinator.ieee}.`
             : `The coordinator in use (${state.info.coordinator.ieee}) differs from the backup's (${state.backupIeee}): devices may need their reporting set up again under Devices.`}
         </p>
       )}

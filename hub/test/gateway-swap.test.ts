@@ -10,7 +10,7 @@ import { FRAME_COUNTER_MARGIN, GatewaySwap, ieeeForms, raiseFrameCounter } from 
 import type { ZigbeeBridge } from '../src/adapters/zigbee2mqtt/bridge.js';
 import { buildInternalServer } from '../src/server.js';
 import { Settings } from '../src/settings.js';
-import { signIn } from './helpers.js';
+import { signIn, TEST_PASSWORD } from './helpers.js';
 // @ts-expect-error plain JavaScript module of the supervisor
 import { coordinatorAddress, swapPaused } from '../supervisor/z2m.mjs';
 
@@ -42,7 +42,7 @@ function setup(options: { online?: boolean; ieee?: string | null } = {}) {
   gatewayLogins.set(1, { user: 'admin', password: 'old-unit' });
   const state = { online: options.online ?? true, ieee: options.ieee === undefined ? NETWORK_IEEE : options.ieee };
   const zigbee = {
-    bridgeInfo: () => ({ version: '2.14.3', coordinator: { ieee: state.ieee, type: 'EmberZNet', firmware: '8.0.2' }, network: null, adapter: 'ember', permitJoin: false, restartRequired: false }),
+    bridgeInfo: () => ({ version: '2.14.4', coordinator: { ieee: state.ieee, type: 'EmberZNet', firmware: '8.0.2' }, network: null, adapter: 'ember', permitJoin: false, restartRequired: false }),
     gatewayOnline: () => state.online,
     connected: () => true,
     knownDevices: () => [],
@@ -63,9 +63,12 @@ describe('swapping a working gateway', () => {
   it('pauses Zigbee2MQTT while the old gateway answers, shows the address to copy, and asks for it before using the new one', async () => {
     const { app, restarts, secrets, data, swap, gatewayLogins } = setup();
     const headers = { cookie: await signIn(app) };
-    const call = (url: string, payload?: object) => app.inject({ method: 'POST', url, headers, ...(payload ? { payload } : {}) });
+    const call = (url: string, payload: object = {}) => app.inject({ method: 'POST', url, headers, payload: { password: TEST_PASSWORD, ...payload } });
 
     expect((await app.inject({ method: 'POST', url: '/api/coordinator/swap/pause' })).statusCode).toBe(401);
+    expect((await app.inject({ method: 'POST', url: '/api/coordinator/swap/pause', headers })).statusCode).toBe(403);
+    expect((await call('/api/coordinator/swap/pause', { password: 'wrong' })).statusCode).toBe(403);
+    expect(swapPaused(secrets, 1)).toBe(false);
     const paused = (await call('/api/coordinator/swap/pause')).json();
     expect(paused).toMatchObject({ restarted: true, swap: { state: 'paused', ieee: NETWORK_IEEE, oldAddress: '192.168.1.140:6638', backupFresh: false } });
     expect(paused.swap.ieeeForms).toEqual({ plain: '8877665544332211', colons: '88:77:66:55:44:33:22:11' });
@@ -110,15 +113,15 @@ describe('swapping a working gateway', () => {
   it("refuses to start while the old gateway isn't connected or hasn't reported its address, and can be cancelled", async () => {
     const offline = setup({ online: false });
     const headers = { cookie: await signIn(offline.app) };
-    expect((await offline.app.inject({ method: 'POST', url: '/api/coordinator/swap/pause', headers })).json().error).toMatch(/must be connected/);
+    expect((await offline.app.inject({ method: 'POST', url: '/api/coordinator/swap/pause', headers, payload: { password: TEST_PASSWORD } })).json().error).toMatch(/must be connected/);
     const noIeee = setup({ ieee: null });
     const h2 = { cookie: await signIn(noIeee.app) };
-    expect((await noIeee.app.inject({ method: 'POST', url: '/api/coordinator/swap/pause', headers: h2 })).statusCode).toBe(409);
+    expect((await noIeee.app.inject({ method: 'POST', url: '/api/coordinator/swap/pause', headers: h2, payload: { password: TEST_PASSWORD } })).statusCode).toBe(409);
 
     const { app, restarts, secrets } = setup();
     const h3 = { cookie: await signIn(app) };
     expect((await app.inject({ method: 'POST', url: '/api/coordinator/swap/cancel', headers: h3 })).statusCode).toBe(409);
-    await app.inject({ method: 'POST', url: '/api/coordinator/swap/pause', headers: h3 });
+    await app.inject({ method: 'POST', url: '/api/coordinator/swap/pause', headers: h3, payload: { password: TEST_PASSWORD } });
     expect((await app.inject({ method: 'POST', url: '/api/coordinator/swap/cancel', headers: h3 })).json()).toEqual({ address: '192.168.1.140:6638', restarted: true });
     expect(swapPaused(secrets, 1)).toBe(false);
     expect(restarts).toEqual(['restart', 'restart']);
@@ -129,7 +132,7 @@ describe('swapping a working gateway', () => {
     const headers = { cookie: await signIn(app) };
     fs.mkdirSync(`${data}.restore`);
     fs.writeFileSync(path.join(`${data}.restore`, 'coordinator_backup.json'), JSON.stringify({ network_key: { frame_counter: 7 } }));
-    const res = await app.inject({ method: 'POST', url: '/api/coordinator/replace', headers, payload: { address: '192.168.1.141:6638', oldDisconnected: true, sameChipFamily: true } });
+    const res = await app.inject({ method: 'POST', url: '/api/coordinator/replace', headers, payload: { address: '192.168.1.141:6638', oldDisconnected: true, sameChipFamily: true, password: TEST_PASSWORD } });
     expect(res.json()).toMatchObject({ restarted: true, swap: false });
     expect(counterOf(path.join(`${data}.restore`, 'coordinator_backup.json'))).toBe(7 + FRAME_COUNTER_MARGIN);
     expect(counterOf(path.join(data, 'coordinator_backup.json'))).toBe(52_000);

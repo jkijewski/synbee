@@ -14,6 +14,8 @@ interface Database {
   upgrades: Array<{ at: string; fromVersion: number; toVersion: number; snapshot: string | null }>;
   snapshots: Array<{ name: string; fromVersion: number; at: string; bytes: number }>;
   zigbee2mqttSnapshots: string[];
+  /** The package wizard's last restore from the copy in the shared folder. */
+  restore?: { at: string; ok: boolean; source: string; sourceWrittenAt: string | null; message: string } | null;
 }
 interface Status {
   version: string;
@@ -178,6 +180,13 @@ function UpgradesPanel({ db }: { db: Database }) {
         {db.version === db.latest ? ' (current)' : ` of ${db.latest}`}. Each upgrade moves your data forward step by step, all or nothing; before it, SynBee copies the
         database, and the package copies each gateway's Zigbee2MQTT data. The last 3 of each are kept.
       </p>
+      {db.restore && (
+        <p className={`small mb-2${db.restore.ok ? '' : ' text-danger'}`}>
+          {db.restore.ok
+            ? `Database restored on ${new Date(db.restore.at).toLocaleString()} from ${db.restore.source}${db.restore.sourceWrittenAt ? `, written ${new Date(db.restore.sourceWrittenAt).toLocaleString()}` : ''}.`
+            : `Restoring the database from ${db.restore.source} on ${new Date(db.restore.at).toLocaleString()} failed; ${db.restore.message}.`}
+        </p>
+      )}
       {db.upgrades.length > 0 && (
         <ul className="small mb-2">
           {db.upgrades.map((u) => (
@@ -362,6 +371,7 @@ export function ReplacePanel({ state, onChange, network = 1 }: { state: Coordina
   const [oldDisconnected, setOldDisconnected] = useState(false);
   const [sameChipFamily, setSameChipFamily] = useState(false);
   const [ieeeCopied, setIeeeCopied] = useState(false);
+  const [adminPassword, setAdminPassword] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [passphrase, setPassphrase] = useState('');
   const [password, setPassword] = useState('');
@@ -405,7 +415,8 @@ export function ReplacePanel({ state, onChange, network = 1 }: { state: Coordina
   };
   const pause = () =>
     run(async () => {
-      await api('POST', onGateway('/api/coordinator/swap/pause', network));
+      await api('POST', onGateway('/api/coordinator/swap/pause', network), { password: adminPassword });
+      setAdminPassword('');
       return 'Zigbee is pausing. Zigbee2MQTT writes a fresh backup as it stops; wait for the tick below.';
     });
   const cancel = () => {
@@ -422,7 +433,9 @@ export function ReplacePanel({ state, onChange, network = 1 }: { state: Coordina
         oldDisconnected,
         sameChipFamily,
         ieeeCopied,
+        password: adminPassword,
       });
+      setAdminPassword('');
       setTimeout(onChange, 15000);
       if (!r.restarted) return `Saved tcp://${r.address}; restart the package to use it.`;
       return r.swap
@@ -477,6 +490,14 @@ export function ReplacePanel({ state, onChange, network = 1 }: { state: Coordina
         </div>
       )}
     </>
+  );
+  const passwordField = (id: string) => (
+    <div className="col-sm-6 col-lg-4 mt-2">
+      <label className="form-label small mb-1" htmlFor={`${id}-${network}`}>
+        Admin password
+      </label>
+      <input id={`${id}-${network}`} className="form-control form-control-sm" type="password" autoComplete="current-password" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} />
+    </div>
   );
   const tick = (id: string, checked: boolean, set: (v: boolean) => void, label: React.ReactNode) => (
     <div className="form-check mb-1">
@@ -542,8 +563,9 @@ export function ReplacePanel({ state, onChange, network = 1 }: { state: Coordina
           {tick('replace-old', oldDisconnected, setOldDisconnected, 'The old gateway is unplugged')}
           {tick('replace-ieee', ieeeCopied, setIeeeCopied, <>The new gateway carries the network's address {swap.ieee}</>)}
           {tick('replace-chip', sameChipFamily, setSameChipFamily, 'It has the same chip family (Silicon Labs, EmberZNet)')}
+          {passwordField('replace-password')}
           <div className="d-flex gap-2 mt-2 mb-4">
-            <button className="btn btn-primary btn-sm" disabled={busy || !swap.backupFresh || !address || !oldDisconnected || !ieeeCopied || !sameChipFamily} onClick={() => void replace()}>
+            <button className="btn btn-primary btn-sm" disabled={busy || !swap.backupFresh || !address || !oldDisconnected || !ieeeCopied || !sameChipFamily || !adminPassword} onClick={() => void replace()}>
               Use the new gateway
             </button>
             <button className="btn btn-outline-secondary btn-sm" disabled={busy} onClick={cancel}>
@@ -560,8 +582,9 @@ export function ReplacePanel({ state, onChange, network = 1 }: { state: Coordina
             SynBee pauses Zigbee while the old gateway is connected, so the backup is up to the minute, and shows the network's address to copy onto the new one.
             Have the new gateway connected to the network and its web page at hand: devices are paused until you finish, usually 10 to 20 minutes.
           </p>
-          <div className="mb-4">
-            <button className="btn btn-primary btn-sm" disabled={busy || !state.connected || !state.info?.coordinator.ieee} onClick={() => void pause()}>
+          {passwordField('pause-password')}
+          <div className="mt-2 mb-4">
+            <button className="btn btn-primary btn-sm" disabled={busy || !adminPassword || !state.connected || !state.info?.coordinator.ieee} onClick={() => void pause()}>
               Pause Zigbee for the swap
             </button>
             {(!state.connected || !state.info?.coordinator.ieee) && <span className="muted small ms-2">Needs the gateway in use to be connected.</span>}
@@ -579,8 +602,9 @@ export function ReplacePanel({ state, onChange, network = 1 }: { state: Coordina
           {addressPicker}
           {tick('replace-old', oldDisconnected, setOldDisconnected, 'The old gateway is disconnected for good')}
           {tick('replace-chip', sameChipFamily, setSameChipFamily, 'The new one has the same chip family (Silicon Labs, EmberZNet)')}
+          {passwordField('replace-password')}
           <div className="mt-2 mb-4">
-            <button className="btn btn-primary btn-sm" disabled={busy || !address || !oldDisconnected || !sameChipFamily} onClick={() => void replace()}>
+            <button className="btn btn-primary btn-sm" disabled={busy || !address || !oldDisconnected || !sameChipFamily || !adminPassword} onClick={() => void replace()}>
               Use the new gateway
             </button>
           </div>

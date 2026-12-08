@@ -5,6 +5,9 @@ import path from 'node:path';
 /** Zigbee channel for a new network: 25 sits above Wi-Fi channel 11, away from the usual 1, 6 and 11. */
 export const ZIGBEE_CHANNEL = 25;
 
+/** How many copies of the data that restores replaced are kept, per gateway: each holds the network key. */
+const KEEP_RESTORE_COPIES = 3;
+
 const HOST_PORT = /^(?:[A-Za-z0-9.-]{1,253}):(\d{1,5})$/;
 
 export function validCoordinator(value) {
@@ -162,7 +165,8 @@ export function migrateZ2mData(fromDir, toDir) {
 
 /**
  * Puts a restored backup in place before Zigbee2MQTT starts (0007). The hub unpacks a downloaded backup into
- * `<data>.restore`; the current data is kept as `<data>.before-restore-<time>`, never deleted. Returns a description,
+ * `<data>.restore`; the current data is kept as `<data>.before-restore-<time>`, the newest 3 only (src/restore-copies.ts
+ * does the same for the hub's own copies). Returns a description,
  * or '' when there was nothing to restore.
  */
 export function applyPendingRestore(dataDir, now = new Date()) {
@@ -175,5 +179,8 @@ export function applyPendingRestore(dataDir, now = new Date()) {
   }
   fs.renameSync(staged, dataDir);
   fs.chmodSync(dataDir, 0o700);
+  const prefix = `${path.basename(dataDir)}.before-restore-`;
+  const copies = fs.readdirSync(path.dirname(dataDir)).filter((n) => n.startsWith(prefix));
+  for (const old of copies.sort().reverse().slice(KEEP_RESTORE_COPIES)) fs.rmSync(path.join(path.dirname(dataDir), old), { recursive: true, force: true });
   return kept ? `restored a downloaded backup; the previous data is in ${kept}` : 'restored a downloaded backup';
 }

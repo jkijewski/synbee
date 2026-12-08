@@ -51,7 +51,7 @@ The web interface opens only from your home network: the networks the NAS itself
 
 ## Phone app
 
-On the **App users** page, add a member for each person, then choose **Pair a phone** and scan the QR code in the SynBee app, at home or away. A new member can use every action and room that exists, until you take something away there; actions and rooms you add later stay hidden from them until you allow them (each member has a "New actions and rooms" choice). A lost phone is revoked on the same page.
+On the **App users** page, add a member for each person, then choose **Pair a phone** and scan the QR code in the SynBee app, at home, or away once **Using the app away from home** is on. A new member can use every action and room that exists, until you take something away there; actions, rooms and status tiles you add later stay hidden from them until you allow them (each member has a "New actions, rooms and status tiles" choice). A lost phone is revoked on the same page.
 
 ## Updating
 
@@ -78,10 +78,10 @@ Back up that shared folder with Hyper Backup or snapshots, like any other. Keep 
 
 1. Put the `hub-backup.db` and `network-backup.synbee` you want back into the `synbee` folder of SynBee's shared folder, for example with Hyper Backup's restore or File Station.
 2. In Package Center, install the SynBee package again (the same or a newer version). In the wizard's **Admin password** step, enter a new admin password, tick **Restore the database from hub-backup.db**, tick **Restore the Zigbee network from network-backup.synbee** and enter the backup passphrase.
-3. SynBee puts the Zigbee network back before any gateway connects, then starts with the restored data; the Gateway page shows whether the network restore worked. Devices carry on without pairing again. What it replaced is kept in the package's folder. Pair the phones again on the **App users** page.
+3. SynBee puts the Zigbee network back before any gateway connects, then starts with the restored data; the Gateway page shows whether the network restore worked, and the Status page the database restore. Devices carry on without pairing again. What it replaced is kept in the package's folder, for the last 3 restores. Pair the phones again on the **App users** page.
 
 Either restore works on its own. The Gateway page's **Include SynBee in your Synology backup** section can also restore `network-backup.synbee` on a running hub, from the data folder or a copy on your computer; if a gateway is already connected, it asks before replacing its network. A single gateway's network can also be restored from a downloaded coordinator backup ([setting up the gateway](gateway-setup.md#moving-your-network-to-a-new-gateway)).
 
 ## Uninstalling
 
-The uninstall wizard keeps your data by default, so a later install picks up where you left off. To delete it, choose **Delete data permanently** and type DELETE. The shared folder itself is never deleted.
+The uninstall wizard keeps your data by default, so a later install picks up where you left off. To delete it, choose **Delete data permanently** and type DELETE: this also deletes the keys, safety copies and logs in the package's folder. The shared folder itself is never deleted.

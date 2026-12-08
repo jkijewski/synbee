@@ -4,10 +4,12 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { Auth } from '../src/auth.js';
-import { moveDatabase, restoreFromShareCopy, snapshotWithoutSecrets, writeShareCopy } from '../src/db-files.js';
+import { moveDatabase, restoreFromShareCopy, restoreResultFile, snapshotWithoutSecrets, writeShareCopy } from '../src/db-files.js';
 import { openDatabase } from '../src/db.js';
 import { Members } from '../src/members.js';
 import { Rooms } from '../src/rooms.js';
+import { buildInternalServer } from '../src/server.js';
+import { signIn } from './helpers.js';
 
 // The database in the private folder, and the share's copy without secrets (0006).
 const dirs = () => {
@@ -195,5 +197,25 @@ describe('the copy without secrets', () => {
       expect(fs.readFileSync(file).equals(before)).toBe(true);
       expect(fs.existsSync(marker)).toBe(false);
     }
+  });
+
+  it('keeps the databases of the last three restores, and shows the last restore on the Status page', async () => {
+    const { share, priv } = dirs();
+    fs.mkdirSync(priv, { recursive: true });
+    const copy = path.join(share, 'hub-backup.db');
+    const file = path.join(priv, 'hub.db');
+    const marker = path.join(priv, 'restore-database');
+    const db = filledDatabase(file);
+    writeShareCopy(db, copy);
+    db.close();
+    for (let day = 1; day <= 5; day++) {
+      fs.writeFileSync(marker, '');
+      restoreFromShareCopy(marker, copy, file, new Date(Date.UTC(2026, 11, day)));
+    }
+    expect(fs.readdirSync(priv).filter((n) => n.includes('before-restore')).sort()).toEqual([3, 4, 5].map((d) => `hub.db.before-restore-2026120${d}T000000`));
+    const app = buildInternalServer({ webSetup: true, db: openDatabase(':memory:'), version: 'test', databaseRestoreFile: restoreResultFile(marker) });
+    const status = await app.inject({ method: 'GET', url: '/api/status', headers: { cookie: await signIn(app) } });
+    expect(status.json().database.restore).toMatchObject({ ok: true, at: '2026-12-05T00:00:00.000Z', source: 'hub-backup.db' });
+    await app.close();
   });
 });

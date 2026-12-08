@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { LATEST_SCHEMA, openDatabase, transaction } from './db.js';
+import { pruneRestoreCopies } from './restore-copies.js';
 
 // Where the database lives (0006). It holds the admin password hash, sessions and the phones' token hashes, so it is in
 // the package's private folder, never in the shared folder. The share gets a daily copy without those secrets, which
@@ -147,6 +148,15 @@ export interface DatabaseRestore {
   message: string;
 }
 
+/** The recorded outcome of the wizard's last database restore, or null. */
+export function lastDatabaseRestore(file: string): DatabaseRestore | null {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8')) as DatabaseRestore;
+  } catch {
+    return null;
+  }
+}
+
 /** Copies a regular file, never through a symbolic link, so what is checked is what is used. */
 function copyPrivately(from: string, to: string): Date {
   const fd = fs.openSync(from, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
@@ -247,6 +257,7 @@ export function restoreFromShareCopy(marker: string, copyFile: string, dbFile: s
     }
     fs.renameSync(fresh, dbFile);
     ok = true;
+    pruneRestoreCopies(path.dirname(dbFile), `${path.basename(dbFile)}.before-restore-`);
     message = `restored the database from ${copyFile}${kept ? `; the previous one is kept as ${path.basename(kept)}` : ''}`;
   } catch (err) {
     message = `nothing restored: ${(err as Error).message}`;

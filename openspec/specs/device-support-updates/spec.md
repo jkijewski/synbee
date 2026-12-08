@@ -38,7 +38,11 @@ The admin SHALL be able to download the coordinator backup together with Zigbee2
 - **THEN** the request is refused and no backup data is sent
 
 ### Requirement: Restore from a downloaded backup
-The replace step, and the first-run setup of a fresh install, SHALL accept a downloaded backup archive with its passphrase and restore the network from it.
+The replace step, and the first-run setup of a fresh install, SHALL accept a downloaded backup archive with its passphrase and restore the network from it. Of Zigbee2MQTT's configuration, this and the NAS backup's restore SHALL take only the network key, PAN ID, extended PAN ID, channel, devices, groups and the format's version.
+
+#### Scenario: Configuration with more in it
+- **WHEN** the archive's configuration names an external converter or another MQTT server
+- **THEN** the network is restored without them
 
 #### Scenario: NAS replaced
 - **GIVEN** a fresh install on a new NAS, and a downloaded backup with its passphrase

@@ -71,14 +71,18 @@ On request, the Gateway page SHALL draw the network from Zigbee2MQTT's network s
 - **THEN** the gateway, routers and end devices are shown with their links and link quality, and each device name links to its page
 
 ### Requirement: Gateway settings
-The owner SHALL be able to set the adapter type and hardware flow control. The Zigbee channel SHALL be under "Advanced" and SHALL change only after the owner confirms that devices may need pairing again. Saved settings SHALL apply when Zigbee2MQTT restarts.
+The owner SHALL be able to set the adapter type, after entering the admin password again, and hardware flow control. The Zigbee channel SHALL be under "Advanced" and SHALL change only after the owner confirms that devices may need pairing again. Saved settings SHALL apply when Zigbee2MQTT restarts.
 
 #### Scenario: Channel change without confirmation
 - **WHEN** the owner changes the channel without confirming
 - **THEN** the hub refuses and keeps the current channel
 
 ### Requirement: Replace the gateway
-The Gateway page SHALL guide the replacement of a failed gateway: a backup, disconnecting the old one, the new address typed in or found on the network, confirmation, and the result. Finding SHALL use mDNS announcements only and SHALL NOT connect to a coordinator. The page SHALL state that a network has exactly one gateway.
+The Gateway page SHALL guide the replacement of a failed gateway: a backup, disconnecting the old one, the new address typed in or found on the network, confirmation with the admin password, and the result. Pausing Zigbee to swap a working gateway SHALL need the admin password too. Finding SHALL use mDNS announcements only and SHALL NOT connect to a coordinator. The page SHALL state that a network has exactly one gateway.
+
+#### Scenario: Wrong admin password
+- **WHEN** a signed-in browser asks to pause Zigbee or use a new gateway without the right admin password
+- **THEN** the hub refuses and the gateway in use stays as it is
 
 #### Scenario: Finding the new gateway
 - **WHEN** an SLZB-06M announces itself on the network and the owner presses "Find on network"

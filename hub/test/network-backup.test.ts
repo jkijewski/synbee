@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { load } from 'js-yaml';
 import { afterEach, describe, expect, it } from 'vitest';
 import { decryptArchive } from '../src/backup.js';
 import { openDatabase } from '../src/db.js';
@@ -24,6 +25,8 @@ import { applyPendingRestore } from '../supervisor/z2m.mjs';
 
 const PASSPHRASE = 'correct horse battery';
 const KEY_MARKER = 'network_key_1a2b3c4d5e6f';
+const KEY_YAML = `[${Array.from({ length: 16 }, (_, i) => i + 101).join(', ')}]`;
+const KEY_BYTES = JSON.parse(KEY_YAML) as number[];
 const dirs: string[] = [];
 afterEach(() => {
   for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
@@ -57,7 +60,7 @@ function hub(withNetwork = true): NetworkBackupPaths & { root: string } {
       fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, 'coordinator_backup.json'), JSON.stringify({ coordinator_ieee: `00124b000000000${id}`, network_key: { key: KEY_MARKER } }));
       fs.writeFileSync(path.join(dir, 'database.db'), `{"id":${id},"type":"Coordinator"}\n`);
-      fs.writeFileSync(path.join(dir, 'configuration.yaml'), `advanced:\n  network_key: ${KEY_MARKER}\n`);
+      fs.writeFileSync(path.join(dir, 'configuration.yaml'), `version: 5\nexternal_converters: [evil.js]\nadvanced:\n  network_key: ${KEY_YAML}\n`);
       fs.writeFileSync(path.join(dir, 'state.json'), '{}');
       fs.writeFileSync(path.join(dir, 'log.txt'), 'not backed up');
     }
@@ -146,7 +149,7 @@ describe('NAS backup of the Zigbee network (0029)', () => {
     expect(fs.existsSync(path.join(b.secretsDir, 'mqtt-password'))).toBe(false);
     for (const id of [1, 2]) {
       expect(applyPendingRestore(b.zigbeeDir(id))).toMatch(/restored/);
-      expect(fs.readFileSync(path.join(b.zigbeeDir(id)!, 'configuration.yaml'), 'utf8')).toContain(KEY_MARKER);
+      expect(load(fs.readFileSync(path.join(b.zigbeeDir(id)!, 'configuration.yaml'), 'utf8'))).toEqual({ version: 5, advanced: { network_key: KEY_BYTES } });
       expect(fs.readFileSync(path.join(b.zigbeeDir(id)!, 'database.db'), 'utf8')).toBe(`{"id":${id},"type":"Coordinator"}\n`);
     }
     // The new NAS keeps writing backups that open with the same passphrase.
@@ -181,6 +184,22 @@ describe('NAS backup of the Zigbee network (0029)', () => {
     const kept = path.join(b.secretsDir, 'before-restore-20261202T100000');
     expect(fs.readFileSync(path.join(kept, 'coordinator'), 'utf8')).toBe('10.0.0.9:6638\n');
     expect(fs.existsSync(path.join(kept, 'gateway-login.json'))).toBe(true);
+  });
+
+  it('changes nothing when a configuration in the file is damaged, and keeps the settings of the last three restores', () => {
+    const a = hub();
+    setPassphrase(a.secretsDir, PASSPHRASE);
+    writeNetworkBackup(a);
+    const good = fs.readFileSync(path.join(a.dataDir, NETWORK_BACKUP_FILE));
+    fs.writeFileSync(path.join(a.zigbeeDir(2)!, 'configuration.yaml'), "advanced: { network_key: '!secret.yaml network_key' }");
+    writeNetworkBackup(a);
+    const b = hub();
+    const before = fs.readdirSync(b.secretsDir);
+    expect(() => restoreNetworkBackup(b, fs.readFileSync(path.join(a.dataDir, NETWORK_BACKUP_FILE)), PASSPHRASE, { overwrite: true })).toThrow(/configuration in the backup is damaged/);
+    expect(fs.readdirSync(b.secretsDir)).toEqual(before);
+    expect(fs.existsSync(`${b.zigbeeDir(1)}.restore`)).toBe(false);
+    for (let day = 1; day <= 5; day++) restoreNetworkBackup(b, good, PASSPHRASE, { overwrite: true, now: new Date(Date.UTC(2026, 11, day)) });
+    expect(fs.readdirSync(b.secretsDir).filter((n) => n.startsWith('before-restore-')).sort()).toEqual([3, 4, 5].map((d) => `before-restore-2026120${d}T000000`));
   });
 
   it("restores from the package wizard's request, and deletes the passphrase whatever happens", () => {

@@ -9,7 +9,7 @@ import { discoverCoordinators, Gateway } from '../src/gateway.js';
 import { buildInternalServer } from '../src/server.js';
 import { startSimulator, type Simulator } from '../src/sim/simulator.js';
 import { ZigbeeBridge } from '../src/adapters/zigbee2mqtt/bridge.js';
-import { signIn } from './helpers.js';
+import { signIn, TEST_PASSWORD } from './helpers.js';
 // @ts-expect-error plain JavaScript module of the supervisor
 import { gatewaySettings, z2mEnv } from '../supervisor/z2m.mjs';
 
@@ -36,7 +36,7 @@ async function setup() {
   const coordinator = new Coordinator(secrets, '192.168.1.50:6638', () => (restarts.push(1), true));
   const gateway = new Gateway(secrets, bridge);
   const discover = async () => [{ name: 'SLZB-06MU', host: '192.168.1.50', address: '192.168.1.50:6638', service: '_slzb-06._tcp.local' }];
-  const app = buildInternalServer({ webSetup: true, db, version: 'test', zigbee: bridge, coordinator, gateway, z2mVersion: '2.14.3', discover });
+  const app = buildInternalServer({ webSetup: true, db, version: 'test', zigbee: bridge, coordinator, gateway, z2mVersion: '2.14.4', discover });
   const headers = { cookie: await signIn(app) };
   const call = (method: 'GET' | 'POST' | 'PUT', url: string, payload?: object) => app.inject({ method, url, headers, ...(payload ? { payload } : {}) });
   return { secrets, restarts, app, call };
@@ -51,7 +51,7 @@ describe('gateway page', () => {
       address: '192.168.1.50:6638',
       webPage: 'http://192.168.1.50',
       connected: true,
-      zigbee2mqtt: { bundled: '2.14.3', running: '2.14.3-sim' },
+      zigbee2mqtt: { bundled: '2.14.4', running: '2.14.4-sim' },
       coordinator: { ieee: '0x00124b0000000001', type: 'EmberZNet', firmware: '8.0.2' },
       network: { channel: 25, panId: 4660, extendedPanId: '0xdddddddddddddddd' },
       adapterInUse: 'ember',
@@ -64,10 +64,13 @@ describe('gateway page', () => {
   it('saves adapter and flow control for Zigbee2MQTT, and changes the channel only when confirmed', async () => {
     const { call, secrets, restarts } = await setup();
     expect((await call('PUT', '/api/gateway/settings', { adapter: 'nope' })).statusCode).toBe(400);
-    expect((await call('PUT', '/api/gateway/settings', { adapter: 'zstack', rtscts: true })).json()).toMatchObject({ settings: { adapter: 'zstack', rtscts: true, channel: 25 }, channelChanged: false, restarted: true });
+    // Another adapter type needs the admin password; sending the current one along doesn't.
+    for (const password of [undefined, 'wrong']) expect((await call('PUT', '/api/gateway/settings', { adapter: 'zstack', password })).statusCode).toBe(403);
+    expect(restarts).toHaveLength(0);
+    expect((await call('PUT', '/api/gateway/settings', { adapter: 'zstack', rtscts: true, password: TEST_PASSWORD })).json()).toMatchObject({ settings: { adapter: 'zstack', rtscts: true, channel: 25 }, channelChanged: false, restarted: true });
     expect((await call('PUT', '/api/gateway/settings', { channel: 15 })).statusCode).toBe(409);
     expect((await call('PUT', '/api/gateway/settings', { channel: 30, confirmChannelChange: true })).statusCode).toBe(400);
-    expect((await call('PUT', '/api/gateway/settings', { channel: 15, confirmChannelChange: true })).json()).toMatchObject({ channelChanged: true });
+    expect((await call('PUT', '/api/gateway/settings', { adapter: 'zstack', channel: 15, confirmChannelChange: true })).json()).toMatchObject({ channelChanged: true });
     expect(restarts).toHaveLength(2);
     // The supervisor reads the same file when it starts Zigbee2MQTT.
     const settings = gatewaySettings(secrets);

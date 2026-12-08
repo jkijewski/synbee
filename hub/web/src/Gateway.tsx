@@ -492,11 +492,14 @@ function SettingsPanel({ settings, onSaved, network }: { settings: NonNullable<G
   const [rtscts, setRtscts] = useState(settings.rtscts);
   const [channel, setChannel] = useState(settings.channel);
   const [confirmChannel, setConfirmChannel] = useState(false);
+  const [password, setPassword] = useState('');
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const adapterChanged = adapter !== settings.adapter;
   const save = async () => {
     setMessage(null);
     try {
-      await api('PUT', onGateway('/api/gateway/settings', network), { adapter, rtscts, channel, confirmChannelChange: confirmChannel });
+      await api('PUT', onGateway('/api/gateway/settings', network), { adapter, rtscts, channel, confirmChannelChange: confirmChannel, ...(adapterChanged ? { password } : {}) });
+      setPassword('');
       setMessage({ text: 'Saved. The Zigbee connection restarts with the new settings.', error: false });
       setConfirmChannel(false);
       onSaved();
@@ -504,7 +507,7 @@ function SettingsPanel({ settings, onSaved, network }: { settings: NonNullable<G
       setMessage({ text: (err as ApiError).message, error: true });
     }
   };
-  const changed = adapter !== settings.adapter || rtscts !== settings.rtscts || channel !== settings.channel;
+  const changed = adapterChanged || rtscts !== settings.rtscts || channel !== settings.channel;
   return (
     <div className="card card-body mb-3">
       <h3>Settings</h3>
@@ -542,7 +545,13 @@ function SettingsPanel({ settings, onSaved, network }: { settings: NonNullable<G
           </>
         )}
       </details>
-      <button className="btn btn-primary btn-sm" disabled={!changed || (channel !== settings.channel && !confirmChannel)} onClick={() => void save()}>
+      {adapterChanged && (
+        <label>
+          Admin password, to change the adapter type
+          <input className="form-control form-control-sm" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </label>
+      )}
+      <button className="btn btn-primary btn-sm" disabled={!changed || (adapterChanged && !password) || (channel !== settings.channel && !confirmChannel)} onClick={() => void save()}>
         Save and reconnect
       </button>
       {message && <p className={message.error ? 'text-danger' : 'text-success'}>{message.text}</p>}

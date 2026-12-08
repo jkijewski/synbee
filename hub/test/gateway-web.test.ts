@@ -72,7 +72,7 @@ describe('gateway web page check', () => {
 describe('harden gateway security', () => {
   it("keeps the owner's confirmations per gateway, and forgets them on a new address", async () => {
     const { buildInternalServer } = await import('../src/server.js');
-    const { signIn } = await import('./helpers.js');
+    const { signIn, TEST_PASSWORD } = await import('./helpers.js');
     const fs = await import('node:fs');
     const os = await import('node:os');
     const path = await import('node:path');
@@ -89,7 +89,7 @@ describe('harden gateway security', () => {
     expect(after.whitelist).toMatch(/^\d{4}-/);
     expect((await call('PUT', '/api/gateway/hardening', { step: 'nonsense', done: true })).statusCode).toBe(400);
     expect((await call('GET', '/api/gateway/hardening?network=2')).statusCode).toBe(404);
-    await call('POST', '/api/coordinator/replace', { address: '192.168.1.141:6638', oldDisconnected: true, sameChipFamily: true });
+    await call('POST', '/api/coordinator/replace', { address: '192.168.1.141:6638', oldDisconnected: true, sameChipFamily: true, password: TEST_PASSWORD });
     expect((await call('GET', '/api/gateway/hardening')).json()).toEqual({});
   });
 });

@@ -303,7 +303,7 @@ You can also type the address and the code shown under the QR code instead of sc
 
 ### Choose what each person may use
 
-Open **What … may use** under a person. Everything that exists when you add them is allowed until you untick it: a whole room, or single actions. A device is visible when its room is. Rooms and actions you create later are hidden from a new person until you tick them; to have them allowed automatically, set **New actions and rooms** to **allowed** for that person. Status tiles have their own **In the app, for** ticks, on the page of each device, sensor group and check.
+Open **What … may use** under a person. Everything that exists when you add them is allowed until you untick it: a whole room, or single actions. A device is visible when its room is. Rooms, actions and status tiles you create later are hidden from a new person until you tick them; to have them allowed automatically, set **New actions, rooms and status tiles** to **allowed** for that person. Status tiles have their own **In the app, for** ticks, on the page of each device, sensor group and check.
 
 Tick **May pause alerts from the app** for people who may silence your alerts for a while (see the next section).
 
@@ -318,7 +318,7 @@ At home, the app talks to SynBee over your Wi-Fi. To use it on mobile data too, 
 1. **On your router,** forward one port (8443, TCP) to your NAS. Never forward 8090, the web interface.
 2. **In DSM** (Control Panel → External Access → DDNS), you can get a free name such as `myhome.synology.me`, which keeps working when your home's internet address changes.
 3. **In SynBee,** under **Using the app away from home**, enter that name (or your internet address) and the port, and choose **Switch on**.
-4. **For each phone** that may be used away from home, switch on **Away from home** next to it. A phone paired while away from home has it on already.
+4. **For each phone** that may be used away from home, switch on **Away from home** next to it. While this is on, a phone can also be paired away from home; it then has the switch on already.
 
 With this on, the app's requests travel over the internet to your NAS, encrypted, and are accepted only from paired phones. Everything else stays in your network, and the web interface stays home-only.
 
@@ -370,10 +370,10 @@ The one thing you do by hand is copy your network's **coordinator address** (IEE
 **When the old gateway still works:**
 
 1. Set the new gateway up on your network ([Setting up the gateway](gateway-setup.md), steps 1 to 3): Ethernet, a reserved address, its radio as Zigbee coordinator.
-2. On **Administration → Gateway → Replace the gateway**, choose **Pause Zigbee for the swap**. Wait for the green **Fresh backup written**. From now on your Zigbee devices don't react until you finish; wall switches still work.
+2. On **Administration → Gateway → Replace the gateway**, enter the admin password and choose **Pause Zigbee for the swap**. Wait for the green **Fresh backup written**. From now on your Zigbee devices don't react until you finish; wall switches still work.
 3. Unplug the old gateway, power and cable. Don't reset it yet.
 4. In the new gateway's web page, write the address SynBee shows onto its Zigbee radio, and read it back to check ([how](gateway-setup.md#moving-your-network-to-a-new-gateway)).
-5. Back in SynBee, enter the new gateway's address (for example `192.168.1.30:6638`), tick the three boxes and choose **Use the new gateway**.
+5. Back in SynBee, enter the new gateway's address (for example `192.168.1.30:6638`), tick the three boxes, enter the admin password and choose **Use the new gateway**.
 
 Within a minute, SynBee connects and checks the address. When it matches, a notification says **Gateway replaced**, and your devices answer again; battery sensors and remotes when they next wake up. If the address doesn't match, SynBee pauses Zigbee again and tells you what to fix. Until step 5 you can **Cancel the swap** and carry on with the old gateway.
 

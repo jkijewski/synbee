@@ -1,9 +1,10 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { BACKUP_FILES, BackupError, decryptArchive, deriveKey, encryptWithKey, ieeeOfBackup, MIN_PASSPHRASE, readZigbeeFiles, SCRYPT, stageZigbeeFiles } from './backup.js';
+import { BACKUP_FILES, BackupError, decryptArchive, deriveKey, encryptWithKey, ieeeOfBackup, MIN_PASSPHRASE, readZigbeeFiles, restorableFiles, SCRYPT, stageZigbeeFiles } from './backup.js';
 import { Coordinator } from './coordinator.js';
 import { MAX_NETWORKS, Networks } from './networks.js';
+import { pruneRestoreCopies } from './restore-copies.js';
 import type { Settings } from './settings.js';
 
 // The Zigbee network in the NAS's backups (0029): an encrypted file in the shared folder, written every day, so that a
@@ -217,26 +218,29 @@ export function restoreNetworkBackup(
     throw new BackupError(`Restoring replaces the network of ${shown.inUse.map((g) => g.name).join(', ')}; confirm to go ahead`, 409);
   }
   const now = options.now ?? new Date();
-  const staged = content.gateways.filter((g) => g.files['coordinator_backup.json'] && paths.zigbeeDir(g.id));
+  const staged = content.gateways
+    .filter((g) => g.files['coordinator_backup.json'] && paths.zigbeeDir(g.id))
+    .map((g) => ({ ...g, files: Object.fromEntries(Object.entries(g.files).map(([n, v]) => [n, Buffer.from(v, 'base64')])) }));
+  // Everything is checked before anything is replaced.
   for (const g of staged) {
+    restorableFiles(g.files);
     try {
-      ieeeOfBackup(Buffer.from(g.files['coordinator_backup.json']!, 'base64'));
+      ieeeOfBackup(g.files['coordinator_backup.json']!);
     } catch {
       throw new BackupError(`The coordinator backup of ${g.name} in the file is damaged`);
     }
   }
-  // The settings it replaces are kept, never deleted.
+  // The settings it replaces are kept, with those of the last few restores.
   const current = settingsNames(paths.secretsDir);
   if (current.length) {
     const kept = path.join(paths.secretsDir, `before-restore-${stamp(now)}`);
     fs.mkdirSync(kept, { recursive: true, mode: 0o700 });
     for (const n of current) fs.renameSync(path.join(paths.secretsDir, n), path.join(kept, n));
+    pruneRestoreCopies(paths.secretsDir, 'before-restore-');
   }
   fs.mkdirSync(paths.secretsDir, { recursive: true, mode: 0o700 });
   for (const [n, data] of Object.entries(content.settings)) atomicWrite(path.join(paths.secretsDir, n), Buffer.from(data, 'base64'), 0o600);
-  for (const g of staged) {
-    stageZigbeeFiles(paths.zigbeeDir(g.id)!, Object.fromEntries(Object.entries(g.files).map(([n, v]) => [n, Buffer.from(v, 'base64')])));
-  }
+  for (const g of staged) stageZigbeeFiles(paths.zigbeeDir(g.id)!, g.files);
   setPassphrase(paths.secretsDir, passphrase, now);
   return { ...shown, restored: staged.map((g) => g.id), settings: Object.keys(content.settings).sort() };
 }

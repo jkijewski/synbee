@@ -136,7 +136,7 @@ Uninstalling SHALL keep the data folder unless the owner makes a separate, expli
 
 #### Scenario: Deleting data
 - **WHEN** the owner explicitly chooses to delete data
-- **THEN** only the named package data folder is deleted, after a warning that the Zigbee network key is lost and every device must be re-paired
+- **THEN** the named package data folder and the package's private keys, Zigbee2MQTT data of every gateway, safety copies and logs are deleted, and nothing else, after a warning that the Zigbee network key is lost and every device must be re-paired
 
 ### Requirement: Crashed services recover
 A service that stops unexpectedly SHALL be restarted automatically, and Package Center SHALL show the package as unhealthy if it can't recover. The supervisor log SHALL record why it stopped: the error lines of its last output, or its last lines when there are none.
@@ -170,6 +170,13 @@ The hub SHALL write a daily copy of its database into the shared data folder (`h
 #### Scenario: Restoring from a backup of the share
 - **WHEN** the owner puts a `hub-backup.db` from a backup in the data folder and installs SynBee with "Restore the database from hub-backup.db" and a new admin password
 - **THEN** the hub starts with that copy's devices, rooms, actions and rules, keeps the database it replaced in the private folder, and phones must be paired again
+
+### Requirement: Restoring an untrusted copy
+The database copy in the share SHALL be treated as untrusted: only rows of known tables and columns SHALL be taken from it, into a database with the hub's own schema, and the password hash, sessions, pairing codes and phone tokens SHALL be cleared. The Status page SHALL show when and from which file the last restore was done. Of what restores replace, the newest 3 copies of each kind SHALL be kept.
+
+#### Scenario: A changed copy
+- **WHEN** someone with access to the share added a session, a phone token or a trigger to `hub-backup.db` before it is restored
+- **THEN** none of them is in the restored database
 
 ### Requirement: Zigbee network backup in the share
 Once the owner has set a backup passphrase, the hub SHALL write `network-backup.synbee` into the shared data folder after start and once a day, under a temporary name renamed into place. It SHALL hold each gateway's Zigbee2MQTT files and the gateway settings, never the TLS key, the MQTT password, the admin password or sessions. Without a passphrase no file SHALL be written.

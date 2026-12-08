@@ -3,12 +3,12 @@ import { AuthError } from '../auth.js';
 import { BackupError, sameIeee } from '../backup.js';
 import { CoordinatorError } from '../coordinator.js';
 import { raiseFrameCounter, SwapError } from '../gateway-swap.js';
-import { discoverCoordinators, GatewayError } from '../gateway.js';
+import { ADAPTERS, type Adapter, discoverCoordinators, GatewayError } from '../gateway.js';
 import { tailLog } from '../logs.js';
 import { MAX_PAIRING_MINUTES, MAX_PAIRING_SECONDS } from '../adapters/zigbee2mqtt/bridge.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { snapshotWithoutSecrets } from '../db-files.js';
+import { lastDatabaseRestore, snapshotWithoutSecrets } from '../db-files.js';
 import { LATEST_SCHEMA, migrationLog, schemaVersion, snapshots } from '../db.js';
 import { NetworkError } from '../networks.js';
 import { GatewayHardening } from '../gateway-hardening.js';
@@ -294,10 +294,13 @@ export function registerGatewayRoutes(app: FastifyInstance, ctx: RouteContext): 
   app.get('/api/gateway', async (req, reply) => networkReply(reply, () => summary(pick(req))));
   // Checks the coordinator's web page for a login now, e.g. after the owner turned it on.
   app.post('/api/gateway/web-check', async (_req, reply) => (deps.gatewayWeb ? deps.gatewayWeb.check() : reply.code(404).send({ error: 'No gateway check on this hub' })));
-  app.put<{ Body: { adapter?: unknown; rtscts?: unknown; channel?: unknown; confirmChannelChange?: unknown } }>('/api/gateway/settings', async (req, reply) =>
-    gatewayReply(reply, () => {
+  app.put<{ Body: { adapter?: unknown; rtscts?: unknown; channel?: unknown; confirmChannelChange?: unknown; password?: unknown } }>('/api/gateway/settings', async (req, reply) =>
+    backupReply(reply, () => {
       const n = pick(req);
       if (!n.gateway || !n.coordinator) throw new GatewayError('Not available on this hub', 404);
+      // Another adapter type can cut the hub off its radio, so it takes the admin password, like replacing the gateway.
+      const adapter = req.body?.adapter as Adapter;
+      if (ADAPTERS.includes(adapter) && adapter !== n.gateway.settings().adapter) auth.confirmPassword(typeof req.body?.password === 'string' ? req.body.password : '', req.socket.remoteAddress ?? '');
       const saved = n.gateway.save(req.body ?? {});
       if (saved.channelChanged) console.log(`hub: Zigbee channel of gateway ${n.id} changed to ${saved.settings.channel}`);
       return { ...saved, restarted: n.coordinator.restart() };
@@ -352,13 +355,14 @@ export function registerGatewayRoutes(app: FastifyInstance, ctx: RouteContext): 
       return result;
     }),
   );
-  app.post<{ Body: { address?: unknown; oldDisconnected?: unknown; sameChipFamily?: unknown; ieeeCopied?: unknown } }>('/api/coordinator/replace', async (req, reply) =>
+  app.post<{ Body: { address?: unknown; oldDisconnected?: unknown; sameChipFamily?: unknown; ieeeCopied?: unknown; password?: unknown } }>('/api/coordinator/replace', async (req, reply) =>
     backupReply(reply, () => {
       const n = pick(req);
       if (!n.coordinator) throw new CoordinatorError('Not available on this hub', 404);
       const address = n.coordinator.checkReplacement(req.body ?? {});
       const swap = n.swap?.get() ?? null;
       if (swap && req.body?.ieeeCopied !== true) throw new CoordinatorError(`Confirm that the new gateway carries the network's address ${swap.ieee}`);
+      auth.confirmPassword(typeof req.body?.password === 'string' ? req.body.password : '', req.socket.remoteAddress ?? '');
       // The new radio takes the network from the backup; its frames must count on from above the old gateway's last.
       const counter = raiseFrameCounter(n.backup?.dataDir() ?? null);
       if (counter) console.log(`hub: gateway ${n.id}: network frame counter in the backup raised from ${counter.from} to ${counter.to}`);
@@ -372,10 +376,11 @@ export function registerGatewayRoutes(app: FastifyInstance, ctx: RouteContext): 
     }),
   );
   // Swapping a working gateway (0007): pause Zigbee2MQTT while the old one still answers, so the backup is fresh.
-  app.post('/api/coordinator/swap/pause', async (req, reply) =>
+  app.post<{ Body: { password?: unknown } }>('/api/coordinator/swap/pause', async (req, reply) =>
     backupReply(reply, () => {
       const n = pick(req);
       if (!n.coordinator || !n.swap) throw new CoordinatorError('Not available on this hub', 404);
+      auth.confirmPassword(typeof req.body?.password === 'string' ? req.body.password : '', req.socket.remoteAddress ?? '');
       const info = n.zigbee?.bridgeInfo() ?? null;
       const state = n.swap.pause({
         ieee: info?.coordinator.ieee ?? null,
@@ -431,6 +436,7 @@ export function registerGatewayRoutes(app: FastifyInstance, ctx: RouteContext): 
         latest: LATEST_SCHEMA,
         upgrades: migrationLog(ctx.db),
         snapshots: deps.dbFile ? snapshots(deps.dbFile) : [],
+        restore: deps.databaseRestoreFile ? lastDatabaseRestore(deps.databaseRestoreFile) : null,
         zigbee2mqttSnapshots: z2mSnapshots,
       },
       zigbee2mqtt: {

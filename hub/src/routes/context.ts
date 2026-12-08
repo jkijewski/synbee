@@ -107,6 +107,8 @@ export interface InternalServerDeps {
   appListener?: AppListener;
   /** The database file, for its migration copies on the Status page. */
   dbFile?: string;
+  /** The recorded outcome of the wizard's last database restore, for the Status page. */
+  databaseRestoreFile?: string;
   /** Where the package keeps Zigbee2MQTT snapshots taken before upgrades. */
   snapshotDir?: string;
   /** Folder with the built web UI; served at / when given. */

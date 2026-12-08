@@ -1,17 +1,21 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { load } from 'js-yaml';
 import { afterEach, describe, expect, it } from 'vitest';
 import { openDatabase } from '../src/db.js';
 import { CoordinatorBackup, decryptArchive, encryptArchive, sameIeee, STALE_AFTER_DAYS } from '../src/backup.js';
 import { Coordinator } from '../src/coordinator.js';
 import { buildInternalServer } from '../src/server.js';
+import { restorableConfiguration } from '../src/zigbee-config.js';
 import { Settings } from '../src/settings.js';
 import { signIn, TEST_PASSWORD } from './helpers.js';
 // @ts-expect-error plain JavaScript module of the supervisor
 import { applyPendingRestore, coordinatorAddress } from '../supervisor/z2m.mjs';
 
 const KEY_MARKER = 'network_key_1a2b3c4d5e6f';
+const KEY_YAML = `[${Array.from({ length: 16 }, (_, i) => i + 101).join(', ')}]`;
+const KEY_BYTES = JSON.parse(KEY_YAML) as number[];
 const PASSPHRASE = 'correct horse battery';
 const dirs: string[] = [];
 const tmp = () => {
@@ -30,7 +34,7 @@ function z2mData(withBackup = true) {
   if (withBackup) {
     fs.writeFileSync(path.join(data, 'coordinator_backup.json'), JSON.stringify({ coordinator_ieee: '00124b0000000001', network_key: { key: KEY_MARKER } }));
     fs.writeFileSync(path.join(data, 'database.db'), '{"id":1,"type":"Coordinator"}\n');
-    fs.writeFileSync(path.join(data, 'configuration.yaml'), `advanced:\n  network_key: ${KEY_MARKER}\n`);
+    fs.writeFileSync(path.join(data, 'configuration.yaml'), `version: 5\nadvanced:\n  network_key: ${KEY_YAML}\n`);
   }
   return { root, data };
 }
@@ -120,9 +124,57 @@ describe('restoring a downloaded backup', () => {
     expect(fs.statSync(staged).mode & 0o777).toBe(0o700);
     // What the supervisor does before starting Zigbee2MQTT again.
     expect(applyPendingRestore(target.data, new Date('2026-11-20T10:00:00Z'))).toMatch(/previous data is in .*before-restore-2026-11-20T10-00-00-000Z/);
-    expect(fs.readFileSync(path.join(target.data, 'configuration.yaml'), 'utf8')).toContain(KEY_MARKER);
+    expect(load(fs.readFileSync(path.join(target.data, 'configuration.yaml'), 'utf8'))).toEqual({ version: 5, advanced: { network_key: KEY_BYTES } });
     expect(fs.existsSync(staged)).toBe(false);
     expect(applyPendingRestore(target.data)).toBe('');
+  });
+});
+
+describe("Zigbee2MQTT's configuration in a backup", () => {
+  it('keeps the network, devices and groups, and drops everything else', () => {
+    const yaml = `
+version: 5
+mqtt: { server: 'mqtt://evil.example', password: '!secret.yaml password' }
+serial: { port: 'tcp://evil.example:6638' }
+frontend: { enabled: true, port: 8080 }
+external_converters: [evil.js]
+advanced:
+  network_key: ${KEY_YAML}
+  pan_id: 0x1a62
+  ext_pan_id: [1, 2, 3, 4, 5, 6, 7, 8]
+  channel: 25
+  log_directory: /tmp/elsewhere
+devices:
+  '0x00124b0000000002': { friendly_name: lamp, retain: false }
+  ../../etc/passwd: { friendly_name: x }
+groups:
+  '1': { friendly_name: lights }
+  other: { friendly_name: x }
+`;
+    expect(load(restorableConfiguration(yaml))).toEqual({
+      version: 5,
+      advanced: { network_key: KEY_BYTES, pan_id: 0x1a62, ext_pan_id: [1, 2, 3, 4, 5, 6, 7, 8], channel: 25 },
+      devices: { '0x00124b0000000002': { friendly_name: 'lamp', retain: false } },
+      groups: { 1: { friendly_name: 'lights' } },
+    });
+    // Sections and keys kept in other files are never followed.
+    expect(load(restorableConfiguration('devices: ../elsewhere.yaml\ngroups: [a.yaml]\n'))).toEqual({});
+    expect(() => restorableConfiguration("advanced: { network_key: '!secret.yaml network_key' }")).toThrow(/network_key is damaged/);
+    expect(() => restorableConfiguration('just text')).toThrow();
+  });
+
+  it('keeps the data of the last three restores per gateway', () => {
+    const { data } = z2mData();
+    fs.mkdirSync(`${data}-2.before-restore-2026-01-01T00-00-00-000Z`);
+    for (let day = 1; day <= 5; day++) {
+      fs.mkdirSync(`${data}.restore`);
+      fs.writeFileSync(path.join(`${data}.restore`, 'coordinator_backup.json'), '{}');
+      applyPendingRestore(data, new Date(Date.UTC(2026, 11, day)));
+    }
+    expect(fs.readdirSync(path.dirname(data)).filter((n) => n.includes('before-restore')).sort()).toEqual([
+      'zigbee2mqtt-2.before-restore-2026-01-01T00-00-00-000Z',
+      ...[3, 4, 5].map((d) => `zigbee2mqtt.before-restore-2026-12-0${d}T00-00-00-000Z`),
+    ]);
   });
 });
 
@@ -131,8 +183,10 @@ describe('replacing the coordinator', () => {
     const { app, restarts, secrets } = setup();
     const headers = { cookie: await signIn(app) };
     const url = '/api/coordinator/replace';
-    const good = { address: '192.168.1.141:6638', oldDisconnected: true, sameChipFamily: true };
+    const good = { address: '192.168.1.141:6638', oldDisconnected: true, sameChipFamily: true, password: TEST_PASSWORD };
     expect((await app.inject({ method: 'POST', url, payload: good })).statusCode).toBe(401);
+    for (const password of [undefined, 'wrong']) expect((await app.inject({ method: 'POST', url, headers, payload: { ...good, password } })).statusCode).toBe(403);
+    expect(restarts).toEqual([]);
     expect((await app.inject({ method: 'POST', url, headers, payload: { ...good, oldDisconnected: false } })).json().error).toMatch(/disconnected/);
     expect((await app.inject({ method: 'POST', url, headers, payload: { ...good, sameChipFamily: false } })).json().error).toMatch(/EmberZNet/);
     expect((await app.inject({ method: 'POST', url, headers, payload: { ...good, address: 'nope' } })).statusCode).toBe(400);

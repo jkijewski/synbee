@@ -6,7 +6,7 @@ import { loadConfig } from './config.js';
 import { openDatabase } from './db.js';
 import { buildInternalServer } from './server.js';
 import { Auth, takeWizardPassword } from './auth.js';
-import { moveDatabase, restoreFromShareCopy, SHARE_COPY, writeShareCopy } from './db-files.js';
+import { moveDatabase, restoreFromShareCopy, restoreResultFile, SHARE_COPY, writeShareCopy } from './db-files.js';
 import { ZigbeeBridge } from './adapters/zigbee2mqtt/bridge.js';
 import { DeviceSources } from './device-sources.js';
 import { Networks, networkSuffix, networkTopic } from './networks.js';
@@ -54,7 +54,8 @@ async function main(): Promise<void> {
   console.log(`hub: ${moveDatabase(path.join(config.dataDir, 'hub.db'), dbFile)}`);
   // The package wizard's "restore from the copy in the data folder" leaves a marker in the private folder.
   const shareCopy = path.join(config.dataDir, SHARE_COPY);
-  const restored = restoreFromShareCopy(path.join(config.secretsDir, 'restore-database'), shareCopy, dbFile);
+  const restoreRequest = path.join(config.secretsDir, 'restore-database');
+  const restored = restoreFromShareCopy(restoreRequest, shareCopy, dbFile);
   if (restored) console.log(`hub: ${restored}`);
   const db = openDatabase(dbFile);
   // The admin password from the package's install or upgrade wizard, which only DSM administrators can run (0005).
@@ -232,6 +233,7 @@ async function main(): Promise<void> {
     checks,
     deviceTiles,
     dbFile,
+    databaseRestoreFile: restoreResultFile(restoreRequest),
     snapshotDir: z2mData ? path.join(path.dirname(z2mData), 'snapshots') : undefined,
     appListener: { port: appPort, addresses: () => homeAddresses(), fingerprint: () => tls.fingerprint },
     allowedHosts: (process.env.HUB_ALLOWED_HOSTS ?? '').split(',').map((h) => h.trim()).filter(Boolean),

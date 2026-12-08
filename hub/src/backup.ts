@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Settings } from './settings.js';
+import { restorableConfiguration } from './zigbee-config.js';
 
 // Coordinator backup (0007): status for the hub's status page, an encrypted download of Zigbee2MQTT's network
 // backup and device database, and restoring such a download. The backup holds the Zigbee network key, so its
@@ -79,18 +80,34 @@ export function ieeeOfBackup(data: Buffer): string | null {
   return typeof backup.coordinator_ieee === 'string' ? `0x${backup.coordinator_ieee.toLowerCase().replace(/^0x/, '')}` : null;
 }
 
+/** A backup's files as they may be restored: the known ones, and of configuration.yaml only the network, devices and groups. */
+export function restorableFiles(files: Record<string, Buffer>): Record<string, Buffer> {
+  const out = Object.fromEntries(Object.entries(files).filter(([n]) => BACKUP_FILES.includes(n)));
+  const config = out['configuration.yaml'];
+  if (config) {
+    try {
+      out['configuration.yaml'] = Buffer.from(restorableConfiguration(config.toString('utf8')));
+    } catch {
+      // Without the parser's message, which can quote the file.
+      throw new BackupError("Zigbee2MQTT's configuration in the backup is damaged");
+    }
+  }
+  return out;
+}
+
 /**
  * Stages Zigbee2MQTT files for the supervisor, which puts them in place of `dataDir` before Zigbee2MQTT next starts
- * (applyPendingRestore). Only the known backup files are written, owner-only.
+ * (applyPendingRestore). Only what may be restored is written (restorableFiles), owner-only.
  */
 export function stageZigbeeFiles(dataDir: string, files: Record<string, Buffer>): string[] {
-  const names = Object.keys(files).filter((n) => BACKUP_FILES.includes(n));
+  const restorable = restorableFiles(files);
+  const names = Object.keys(restorable);
   if (!names.includes('coordinator_backup.json')) throw new BackupError('The file holds no coordinator backup');
   const staged = `${dataDir}.restore`;
   const temp = `${staged}.tmp`;
   fs.rmSync(temp, { recursive: true, force: true });
   fs.mkdirSync(temp, { recursive: true, mode: 0o700 });
-  for (const name of names) fs.writeFileSync(path.join(temp, name), files[name]!, { mode: 0o600 });
+  for (const name of names) fs.writeFileSync(path.join(temp, name), restorable[name]!, { mode: 0o600 });
   fs.rmSync(staged, { recursive: true, force: true });
   fs.renameSync(temp, staged);
   return names;

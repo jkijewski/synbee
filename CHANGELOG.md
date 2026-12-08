@@ -13,6 +13,7 @@ Security fixes.
 - A phone with a refused key no longer blocks other phones behind the same mobile carrier address; request limits count IPv6 by network
 - New status tiles are hidden from app users whose new items are hidden, like new actions and rooms. Existing tiles stay as they are
 - Uninstalling with Delete data also deletes every gateway's Zigbee data, the safety copies and the logs in the package's folder
+- The NAS backup of the Zigbee network includes a gateway address that was entered only in the install wizard, so a restored hub connects by itself
 - What restores replace is kept for the last 3 restores; start-error.log in the shared folder leaves out lines that may hold a key or password
 - Updated Node.js to 22.23.5 (security release) and Zigbee2MQTT to 2.14.4
 

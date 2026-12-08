@@ -141,6 +141,9 @@ export function collect(paths: NetworkBackupPaths, now = new Date()): Content {
     return { id: n.id, name: n.name, coordinatorIeee, files: Object.fromEntries(Object.entries(files).map(([k, v]) => [k, v.toString('base64')])) };
   });
   const settings = Object.fromEntries(settingsNames(paths.secretsDir).map((n) => [n, fs.readFileSync(path.join(paths.secretsDir, n)).toString('base64')]));
+  // An address given only in the install wizard is in the package's settings, not in a file here.
+  const address = gateways.some((g) => g.id === 1) ? new Coordinator(paths.secretsDir, paths.wizardCoordinator ?? '', () => false).address() : '';
+  if (address) settings.coordinator = Buffer.from(`${address}\n`).toString('base64');
   return { format: FORMAT, version: FORMAT_VERSION, synbeeVersion: paths.version, createdAt: now.toISOString(), gateways, settings };
 }
 

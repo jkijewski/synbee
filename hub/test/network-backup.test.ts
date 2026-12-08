@@ -112,6 +112,21 @@ describe('NAS backup of the Zigbee network (0029)', () => {
     expect(plain).not.toContain(KEY_FILE);
   });
 
+  it("holds the install wizard's gateway address until another one is saved", () => {
+    const a = hub();
+    setPassphrase(a.secretsDir, PASSPHRASE);
+    const wizard = { ...a, wizardCoordinator: '192.168.1.60:6638' };
+    const address = () => Buffer.from(contentOf(a).settings.coordinator!, 'base64').toString('utf8');
+    writeNetworkBackup(wizard);
+    expect(address()).toBe('192.168.1.50:6638\n');
+    fs.rmSync(path.join(a.secretsDir, 'coordinator'));
+    writeNetworkBackup(wizard);
+    expect(address()).toBe('192.168.1.60:6638\n');
+    const b = hub(false);
+    restoreNetworkBackup(b, fs.readFileSync(path.join(a.dataDir, NETWORK_BACKUP_FILE)), PASSPHRASE, { overwrite: false });
+    expect(fs.readFileSync(path.join(b.secretsDir, 'coordinator'), 'utf8')).toBe('192.168.1.60:6638\n');
+  });
+
   it('writes under a temporary name and keeps the last good file when a write fails', () => {
     const a = hub();
     setPassphrase(a.secretsDir, PASSPHRASE);

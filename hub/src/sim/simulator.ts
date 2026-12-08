@@ -91,7 +91,7 @@ export async function startSimulator(options: { port?: number; devices?: SimDevi
   await publish(
     `${BASE}/bridge/info`,
     {
-      version: '2.14.3-sim',
+      version: '2.14.4-sim',
       coordinator: { ieee_address: '0x00124b0000000001', type: 'EmberZNet', meta: { revision: '8.0.2' } },
       network: { channel: 25, pan_id: 4660, extended_pan_id: '0xdddddddddddddddd' },
       permit_join: false,
@@ -281,7 +281,7 @@ export async function startSimulator(options: { port?: number; devices?: SimDevi
   await publish(
     `${BASE}/bridge/info`,
     {
-      version: '2.14.3-sim',
+      version: '2.14.4-sim',
       coordinator: { ieee_address: '0x00124b0000000001', type: 'EmberZNet', meta: { revision: '8.0.2' } },
       network: { channel: 25, pan_id: 4660, extended_pan_id: '0xdddddddddddddddd' },
       permit_join: false,
@@ -313,7 +313,7 @@ export async function startSimulator(options: { port?: number; devices?: SimDevi
   await publish(
     `${BASE}/bridge/info`,
     {
-      version: '2.14.3-sim',
+      version: '2.14.4-sim',
       coordinator: { ieee_address: '0x00124b0000000001', type: 'EmberZNet', meta: { revision: '8.0.2' } },
       network: { channel: 25, pan_id: 4660, extended_pan_id: '0xdddddddddddddddd' },
       permit_join: false,

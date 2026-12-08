@@ -55,7 +55,7 @@ async function setup() {
   bridge = new ZigbeeBridge(db, sim.url);
   await bridge.start();
   await until(() => bridge!.knownDevices().length === 5 && bridge!.bridgeInfo() !== null);
-  const app = buildInternalServer({ webSetup: true, db, version: 'test', zigbee: bridge, z2mVersion: '2.14.3' });
+  const app = buildInternalServer({ webSetup: true, db, version: 'test', zigbee: bridge, z2mVersion: '2.14.4' });
   const cookie = await signIn(app);
   const call = (method: 'GET' | 'POST' | 'PUT' | 'DELETE', url: string, payload?: unknown) =>
     app.inject({ method, url, headers: { cookie }, ...(payload !== undefined ? { payload: payload as object } : {}) });
@@ -97,9 +97,9 @@ describe('status, availability and labels', () => {
     const { call } = await setup();
     const status = (await call('GET', '/api/status')).json();
     expect(status.zigbee2mqtt).toMatchObject({
-      bundled: '2.14.3',
+      bundled: '2.14.4',
       connected: true,
-      info: { version: '2.14.3-sim', coordinator: { ieee: '0x00124b0000000001', type: 'EmberZNet', firmware: '8.0.2' }, network: { channel: 25 } },
+      info: { version: '2.14.4-sim', coordinator: { ieee: '0x00124b0000000001', type: 'EmberZNet', firmware: '8.0.2' }, network: { channel: 25 } },
     });
     expect(JSON.stringify(status)).not.toMatch(/mqtt:\/\/|network_key|config/);
   });

@@ -205,7 +205,7 @@ describe('a group of switch channels, through Zigbee2MQTT (simulator)', () => {
     bridge = new ZigbeeBridge(db, sim.url);
     await bridge.start();
     await until(() => bridge!.knownDevices().length === sampleDevices.length - 1 + sampleBulbs.length);
-    const app = buildInternalServer({ webSetup: true, db, version: 'test', zigbee: bridge, z2mVersion: '2.14.3' });
+    const app = buildInternalServer({ webSetup: true, db, version: 'test', zigbee: bridge, z2mVersion: '2.14.4' });
     const cookie = await signIn(app);
     const call = (method: 'GET' | 'POST' | 'PUT', url: string, payload?: object) => app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
     expect((await call('PUT', `/api/devices/${SWITCH}/labels`, { l2: 'LED' })).statusCode).toBe(200);
@@ -301,7 +301,7 @@ describe('a group of switch channels, through Zigbee2MQTT (simulator)', () => {
     bridge = new ZigbeeBridge(db, sim.url);
     await bridge.start();
     await until(() => bridge!.knownDevices().length === sampleDevices.length);
-    const app = buildInternalServer({ webSetup: true, db, version: 'test', zigbee: bridge, z2mVersion: '2.14.3' });
+    const app = buildInternalServer({ webSetup: true, db, version: 'test', zigbee: bridge, z2mVersion: '2.14.4' });
     const cookie = await signIn(app);
     const call = (method: 'GET' | 'POST', url: string, payload?: object) => app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
     const created = await call('POST', '/api/groups', { name: 'komputerowy', members: [{ ieee: SWITCH, endpoint: 1 }, { ieee: ROCKER, endpoint: 2 }] });

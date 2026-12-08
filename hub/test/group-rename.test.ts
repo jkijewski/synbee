@@ -102,7 +102,7 @@ describe('renaming a light group through Zigbee2MQTT (simulator)', () => {
     bridge = new ZigbeeBridge(db, sim.url);
     await bridge.start();
     await until(() => bridge!.knownDevices().length === sampleDevices.length - 1 + sampleBulbs.length);
-    const options = { webSetup: true, db, version: 'test', zigbee: bridge, z2mVersion: '2.14.3' };
+    const options = { webSetup: true, db, version: 'test', zigbee: bridge, z2mVersion: '2.14.4' };
     const app = buildInternalServer(options);
     const cookie = await signIn(app);
     const call = (method: 'GET' | 'POST' | 'PATCH', url: string, payload?: object) => app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });

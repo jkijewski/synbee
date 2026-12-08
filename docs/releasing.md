@@ -59,6 +59,20 @@ On 30 November 2026, on Virtual DSM (DSM 7.2.2-72806 Update 10), with a preview 
 | Update from the source (to 1.1.1-0082, then a test build 1.1.1-0083) | The upgrade wizard's admin password step was shown, the update succeeded, and the hub kept its data (`/api/health`: same schema, admin user kept). |
 | GitHub release link with DSM's query parameters | `…/releases/download/v1.1.0/synbee-1.1.0-0081-x86_64.spk?unique=…&mode=install` redirects to the file, 200, full size. |
 
+## Checks done for 1.4.1
+
+On 8 December 2026, with 1.4.1-0103 unless noted, on Virtual DSM with made-up data and on a real DS220+.
+
+| Check | Result |
+| --- | --- |
+| Upgrades on Virtual DSM (1.1.1 → 1.4.1-0102 → 1.4.1-0103, Manual Install) | Both succeeded. |
+| Restores in the upgrade wizard on Virtual DSM | The database and the Zigbee network were restored from `hub-backup.db` and `network-backup.synbee`; extra home networks in the database copy were left out. |
+| Admin password for gateway changes, pairing from outside (Virtual DSM) | The gateway changes asked for the password; pairing from outside was refused while "Using the app away from home" was off. |
+| Upgrade 1.4.0 → 1.4.1 on the DS220+ (Manual Install) | Succeeded; Zigbee was off for about a minute. The same network came back with all 15 devices shown online, and rooms, actions, automations and app users were kept. |
+| Tests | 332 of 333 tests pass, typecheck clean, no known vulnerabilities in `npm audit`. The one that fails is the mDNS discovery test (see 1.4.0). |
+
+Not checked for 1.4.1: installing from the package source, uninstalling in DSM (the script's "Delete data" was run on a throwaway folder only) and Security Advisor.
+
 ## Checks done for 1.4.0
 
 On 6 December 2026, on a real DS220+ (DSM 7.4.1) with 1.4.0-0098. The published 1.4.0-0100 differs from it only in the guides and in texts on the Gateway page, and was not installed before publishing.

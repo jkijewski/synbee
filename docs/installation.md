@@ -39,7 +39,7 @@ The web interface opens only from your home network: the networks the NAS itself
 
 ## First steps
 
-1. **Gateway:** check that the coordinator shows "connected". Then download a backup (Gateway → Backup → Download), choose a passphrase, and keep the file off the NAS. It is the only way to restore the Zigbee network if the NAS is lost.
+1. **Gateway:** check that the coordinator shows "connected". Then download a backup (Gateway → Backup → Download), choose a passphrase, and keep the file off the NAS. To have the NAS's own backups cover the Zigbee network too, set a backup passphrase under **Include SynBee in your Synology backup** on the same page ([Restoring from a backup](#restoring-from-a-backup)). If the NAS is lost, you need one of the two to restore the network.
 2. **Import from Tuya** (optional): bring over the names, rooms and automations of devices from a Tuya gateway. See [importing from Tuya](import-from-tuya.md).
 3. **Add devices:** open "Add devices", choose how long to wait, and put each device in pairing mode. Joined devices appear with their names; give new ones a name and a room.
 4. **Rooms, light groups, actions and automations:** build them in their pages. Test each automation with its Test button.

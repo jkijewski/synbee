@@ -46,7 +46,7 @@ The hub is a modular monolith ([0015](decisions/0015-modular-monolith.md)): one 
 | Settings | `settings.ts` | `settings` |
 | Admin sign-in | `auth.ts` | `users`, `sessions` |
 | App members and phones | `members.ts`, `tls.ts` | `members`, `member_revoked_actions`, `member_revoked_rooms`, `member_hidden_tiles`, `member_phones`, `member_pairing_codes` |
-| Gateways | `networks.ts`, `gateway.ts`, `coordinator.ts`, `backup.ts`, `network-backup.ts`, `gateway-web.ts` | files in the private folder, per gateway; the encrypted network backup in the share |
+| Gateways | `networks.ts`, `gateway.ts`, `coordinator.ts`, `backup.ts`, `zigbee-config.ts`, `network-backup.ts`, `gateway-web.ts` | files in the private folder, per gateway; the encrypted network backup in the share |
 | Tuya import | `tuya-import.ts`, `tuya-export.ts` | (writes through the owners) |
 | Related items | `related.ts` | (read model) |
 
@@ -83,7 +83,7 @@ See [0006](decisions/0006-data-and-secrets.md), [0007](decisions/0007-gateway-ba
 ## Security model
 
 - **One listener (8090), HTTPS, home network only:** the hub's own key and certificate, plain HTTP only redirected; the home network is loopback, the NAS's own subnets and networks the owner adds, never a request through a proxy; home host names only (no DNS rebinding); same-origin changes only; owner sign-in (`Secure` cookie) for every API route except health and sign-in, checked on the matched route; the admin password set only in the package wizard ([0005](decisions/0005-home-network-only.md)).
-- **App listener (8443):** TLS with the hub's own key, pinned by the app from the pairing QR code, its certificate renewed with the same key; only the app API, described in [`openapi/app-api.json`](../openapi/app-api.json); rate limits; a revocable token per paired phone, stored as a hash; nothing that changes configuration. From outside the home network only when the owner switches on "Using the app away from home" and allows that phone; pairing works from anywhere with a one-time code ([0020](decisions/0020-app-members-and-pairing.md), [0021](decisions/0021-app-api.md)).
+- **App listener (8443):** TLS with the hub's own key, pinned by the app from the pairing QR code, its certificate renewed with the same key; only the app API, described in [`openapi/app-api.json`](../openapi/app-api.json); rate limits; a revocable token per paired phone, stored as a hash; nothing that changes configuration. From outside the home network only when the owner switches on "Using the app away from home" and allows that phone; pairing, with a one-time code, follows the same switch ([0020](decisions/0020-app-members-and-pairing.md), [0021](decisions/0021-app-api.md)).
 - **Router:** the web port is never forwarded; the app port only for using the app away from home.
 - **Gateways:** SynBee checks and hardens each SLZB gateway's own protections with its web login ([0007](decisions/0007-gateway-backup-and-replacement.md)).
 - **Package:** runs as its own unprivileged user; the broker and Zigbee2MQTT listen on 127.0.0.1 only; secrets and the database outside every share.

@@ -58,7 +58,7 @@ The app SHALL show read-only status tiles in each room, before its actions: devi
 - **THEN** the explanation names the window, or leaves it out if Anna can't see "Sypialnia"
 
 ### Requirement: Who sees a tile
-The owner SHALL choose, on the device's, sensor group's or check's page, which members see each tile; every member SHALL see it until the owner unticks them.
+The owner SHALL choose, on the device's, sensor group's or check's page, which members see each tile; a member SHALL see it until the owner unticks them, except that a new tile SHALL be hidden from members whose new items are hidden until the owner allows them.
 
 #### Scenario: A tile hidden from one member
 - **WHEN** the owner unticks "Tom" under "In the app, for" on the check "Ready to leave"

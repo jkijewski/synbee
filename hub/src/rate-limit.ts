@@ -1,4 +1,16 @@
-// Fixed-window request limits per key (the client address).
+import { networkAddress, normaliseAddress } from './network.js';
+
+/**
+ * Whom an address counts as: an IPv4 address itself, and an IPv6 address its /64, since one home or phone has a whole
+ * /64 to pick addresses from.
+ */
+export function clientKey(address: string | undefined): string {
+  const a = normaliseAddress(address);
+  if (!a) return '';
+  return a.family === 'ipv4' ? a.ip : `${networkAddress(a.ip, 64, 'ipv6')}/64`;
+}
+
+// Fixed-window request limits per key (the client, see clientKey).
 export class RateLimiter {
   private hits = new Map<string, { count: number; resetAt: number }>();
 

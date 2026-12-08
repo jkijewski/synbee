@@ -107,7 +107,7 @@ export const APP_ROUTES: AppRoute[] = [
     operationId: 'pair',
     summary: 'Pair this phone with a one-time code',
     description:
-      'The code comes from the hub\'s App users page (QR code or typed), is valid once and for 10 minutes. Accepted from anywhere; at most 10 attempts a minute per address. The token is returned only here; the hub keeps only its hash.',
+      'The code comes from the hub\'s App users page (QR code or typed), is valid once and for 10 minutes. Accepted from the home network, and from outside only while the owner allows the app away from home; at most 10 attempts a minute per address (IPv6: per /64). The token is returned only here; the hub keeps only its hash.',
     auth: false,
     body: object({ code: str('The pairing code, e.g. K7M4Q-X92PA'), phoneName: str('Shown on the App users page, e.g. "Pixel 8"') }, ['code']),
     response: object({ token: str('The phone token, sent as `Authorization: Bearer <token>`'), member: str("The member's name"), phone: str("The phone's name") }),

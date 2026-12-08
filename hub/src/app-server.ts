@@ -1,10 +1,11 @@
+import crypto from 'node:crypto';
 import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
 import type { Actions } from './actions.js';
 import { APP_API_PREFIX, APP_ROUTES, componentsSchema, fastifySchema } from './app-api-schema.js';
 import type { DeviceViews } from './device-views.js';
 import { MemberError, type Members, type PhoneIdentity } from './members.js';
 import { HomeNetwork } from './network.js';
-import { RateLimiter } from './rate-limit.js';
+import { clientKey, RateLimiter } from './rate-limit.js';
 import { roomColors } from './room-colors.js';
 import type { Rooms } from './rooms.js';
 import { defaultAppAccess, type AppAccess } from './settings.js';
@@ -53,8 +54,11 @@ export function buildAppServer({ members, actions, rooms, actionRooms, views, ve
   const app = (https ? Fastify({ ...options, https: { ...https, minVersion: 'TLSv1.2' } } as FastifyServerOptions) : Fastify(options)) as unknown as FastifyInstance;
   const general = new RateLimiter(120, 60_000);
   const pairings = new RateLimiter(10, 60_000);
-  // Refused tokens, per address: guessing is pointless against 256-bit tokens, but it shouldn't be cheap either.
+  // Refused tokens, per client and token: a revoked phone that keeps asking is stopped, while valid phones behind the
+  // same address (mobile carriers share one among many) keep working. Guessing 256-bit tokens is pointless, and the
+  // general limit bounds it.
   const refusals = new RateLimiter(20, 10 * 60_000);
+  const refusalKey = (client: string, authorization: string | undefined) => `${client} ${crypto.createHash('sha256').update(authorization ?? '').digest('hex').slice(0, 8)}`;
   const phones = new WeakMap<object, PhoneIdentity>();
 
   // The contract (app-api-schema.ts): answers are serialized by it, requests checked by it, and the OpenAPI document
@@ -82,22 +86,22 @@ export function buildAppServer({ members, actions, rooms, actionRooms, views, ve
   // from outside (0005).
   const atHome = new WeakMap<object, boolean>();
   app.addHook('onRequest', async (req, reply) => {
-    const ip = req.socket.remoteAddress;
+    const client = clientKey(req.socket.remoteAddress);
     const fromHome = home.request(req);
     atHome.set(req, fromHome);
     const route = req.routeOptions.url ?? '';
-    // Away from home only when the owner allowed it (0021). Pairing works from anywhere: it needs a one-time code
-    // the owner made in the last 10 minutes, and ping only says this is a SynBee hub.
-    const pairingRoute = route === `${PREFIX}/pair` || route === `${PREFIX}/ping`;
-    if (!fromHome && !access().outside && !pairingRoute) {
+    // Away from home only when the owner allowed it (0021), pairing included. Ping is open: it only says this is a
+    // SynBee hub.
+    if (!fromHome && !access().outside && route !== `${PREFIX}/ping`) {
       reply.code(403).send({ error: 'The app works on the home network only; the owner can switch on "Using the app away from home" in SynBee' });
       return reply;
     }
-    if (refusals.blocked(ip ?? '')) {
+    const refusal = refusalKey(client, req.headers.authorization);
+    if (refusals.blocked(refusal)) {
       reply.code(429).send({ error: 'Too many refused requests; try again later' });
       return reply;
     }
-    const wait = general.take(ip ?? '') || (route === `${PREFIX}/pair` ? pairings.take(ip ?? '') : 0);
+    const wait = general.take(client) || (route === `${PREFIX}/pair` ? pairings.take(client) : 0);
     if (wait) {
       reply.header('Retry-After', String(wait)).code(429).send({ error: 'Too many requests' });
       return reply;
@@ -106,7 +110,7 @@ export function buildAppServer({ members, actions, rooms, actionRooms, views, ve
     if (!route.startsWith(PREFIX) || route === `${PREFIX}/ping` || route === `${PREFIX}/pair`) return;
     const phone = members.phoneForToken(req.headers.authorization);
     if (!phone) {
-      refusals.take(ip ?? '');
+      refusals.take(refusal);
       reply.code(401).send({ error: 'Pair this phone again' });
       return reply;
     }

@@ -110,7 +110,7 @@ function AwayFromHome({ appPort }: { appPort: number }) {
       </h3>
       <p className="small text-body-secondary mb-3">
         Like Synology Photos: phones reach SynBee at an address and port of your home's internet connection, which the router forwards to this NAS. The app uses the home
-        address on Wi-Fi and this one elsewhere, over TLS with SynBee's own key, which it checks. A phone can be paired at home or away; one paired away is allowed away from home at once. With this on, the app's requests travel over the internet to
+        address on Wi-Fi and this one elsewhere, over TLS with SynBee's own key, which it checks. With this on, a phone can also be paired away from home, and is then allowed there at once; the app's requests travel over the internet to
         your NAS, encrypted and accepted only with a paired phone's token; nothing else of SynBee's leaves your network, and the web interface stays home-only.
       </p>
       <div className="row g-2 align-items-end mb-3">
@@ -361,7 +361,7 @@ function MemberCard({ member, actions, rooms, membership, canPair, onChange }: {
         </section>
       </details>
       <label className="line small mt-2 mb-0">
-        New actions and rooms:
+        New actions, rooms and status tiles:
         <select
           className="form-select form-select-sm"
           style={{ width: 'auto' }}

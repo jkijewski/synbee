@@ -52,7 +52,7 @@ Many homes already have a Synology NAS that is always on. SynBee turns it into t
 
 **Building an automation.** For example: WHEN button 1 on a wireless switch is clicked, IF it is evening, THEN turn on the desk lamp. Press Test to try it, and later check the rule's history to see each time it ran, or why it was skipped.
 
-**Using the app.** On the App users page, add a member and choose "Pair a phone". Scan the QR code in the app, at home or away. The member can use everything that exists until the owner takes something away; actions and rooms added later stay hidden from them until the owner allows them, unless the owner sets "New actions and rooms" to "allowed".
+**Using the app.** On the App users page, add a member and choose "Pair a phone". Scan the QR code in the app, at home, or away once using the app away from home is switched on. The member can use everything that exists until the owner takes something away; actions, rooms and status tiles added later stay hidden from them until the owner allows them, unless the owner sets "New actions, rooms and status tiles" to "allowed".
 
 **Recovering a lost NAS.** Restore SynBee's shared folder with Hyper Backup, install SynBee, and tick both restore options in the wizard with the backup passphrase: devices, rooms, automations and the Zigbee network come back, and devices carry on without pairing again (see [installation](installation.md#restoring-from-a-backup)).
 

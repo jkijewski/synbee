@@ -81,7 +81,7 @@ export function interfaceSubnets(interfaces: NodeJS.Dict<os.NetworkInterfaceInfo
   return [...new Set(found)];
 }
 
-function networkAddress(ip: string, prefix: number, family: 'ipv4' | 'ipv6'): string {
+export function networkAddress(ip: string, prefix: number, family: 'ipv4' | 'ipv6'): string {
   if (family === 'ipv4') {
     const n = ip.split('.').reduce((acc, part) => acc * 256 + Number(part), 0);
     const masked = prefix === 0 ? 0 : (n & (0xffffffff << (32 - prefix))) >>> 0;

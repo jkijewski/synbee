@@ -7,13 +7,14 @@ import { buildAppServer } from '../src/app-server.js';
 import { LATEST_SCHEMA, openDatabase } from '../src/db.js';
 import { Members, PAIRING_TTL_MS } from '../src/members.js';
 import { homeAddresses } from '../src/network.js';
+import { clientKey } from '../src/rate-limit.js';
 import { Rooms } from '../src/rooms.js';
 import { buildInternalServer } from '../src/server.js';
 import { signIn, testHome } from './helpers.js';
 
 // App members, pairing and the app API (0020, 0021).
 /** The schema version that added the per-member choice for new actions and rooms. */
-const NEW_ITEMS_SCHEMA = LATEST_SCHEMA;
+const NEW_ITEMS_SCHEMA = LATEST_SCHEMA - 2;
 const STEP = [{ kind: 'device', device: '0x0000000000000001', values: { state: 'ON' } }];
 
 function setup() {
@@ -122,12 +123,17 @@ describe('app API', () => {
     expect(members.get(m.id)!.phones[0]!.lastUsedAt).not.toBeNull();
   });
 
-  it('pairs from outside, but serves nothing else there while away from home is off, and nothing but the app API', async () => {
+  it('serves nothing but ping from outside while away from home is off, pairing included, and nothing but the app API', async () => {
     const { members, appApi } = setup();
     const { code } = members.createPairingCode(members.create({ name: 'Jacek' }).id);
-    const outside = await appApi.inject({ method: 'POST', url: '/api/app/v1/pair', payload: { code, phoneName: 'x' }, remoteAddress: '8.8.8.8' });
-    expect(outside.statusCode).toBe(200);
-    const auth = { authorization: `Bearer ${outside.json().token}` };
+    const pair = (from: object) => appApi.inject({ method: 'POST', url: '/api/app/v1/pair', payload: { code, phoneName: 'x' }, ...from });
+    expect((await pair({ remoteAddress: '8.8.8.8' })).statusCode).toBe(403);
+    expect((await pair({ headers: { 'x-forwarded-for': '192.168.1.5' } })).statusCode).toBe(403);
+    expect((await appApi.inject({ method: 'GET', url: '/api/app/v1/ping', remoteAddress: '8.8.8.8' })).statusCode).toBe(200);
+    // The refused attempts didn't use the code up.
+    const paired = await pair({});
+    expect(paired.statusCode).toBe(200);
+    const auth = { authorization: `Bearer ${paired.json().token}` };
     expect((await appApi.inject({ method: 'GET', url: '/api/app/v1/me', headers: auth, remoteAddress: '8.8.8.8' })).statusCode).toBe(403);
     expect((await appApi.inject({ method: 'GET', url: '/api/app/v1/me', headers: auth })).statusCode).toBe(200);
     // Through a proxy (a forwarding header), even on the NAS itself, or from a private address that isn't the NAS's
@@ -277,7 +283,7 @@ describe('app listener over TLS', () => {
 });
 
 describe('app away from home', () => {
-  it('refuses outside addresses until allowed, pairs from anywhere, and tells phones where to connect', async () => {
+  it('refuses outside addresses until allowed, then pairs there too, and tells phones where to connect', async () => {
     const db = openDatabase(':memory:');
     const members = new Members(db);
     let access = { outside: false, address: '', port: null as number | null };
@@ -313,7 +319,31 @@ describe('app away from home', () => {
     expect(() => validateAppAccess({ address: 'my home' })).toThrow(/host name/);
   });
 
-  it('blocks an address after many refused tokens', async () => {
+  it("keeps valid phones working behind an address with many refused tokens, and counts IPv6 by /64", async () => {
+    const db = openDatabase(':memory:');
+    const members = new Members(db);
+    const appApi = buildAppServer({ home: testHome(), members, actions: new Actions(db), rooms: new Rooms(db), version: 't', access: () => ({ outside: true, address: 'h.example', port: null }) });
+    const { token } = members.pair(members.createPairingCode(members.create({ name: 'Anna' }).id).code, 'Pixel', { outside: true });
+    const me = async (bearer: string, remoteAddress: string) => (await appApi.inject({ method: 'GET', url: '/api/app/v1/me', remoteAddress, headers: { authorization: `Bearer ${bearer}` } })).statusCode;
+    for (let i = 0; i < 20; i++) expect(await me('sb1_old', '2001:db8:0:1::' + (i + 1).toString(16))).toBe(401);
+    expect(await me('sb1_old', '2001:db8:0:1:ffff::1')).toBe(429);
+    expect(await me('sb1_old', '2001:db8:0:2::1')).toBe(401);
+    expect(await me(token, '2001:db8:0:1::1')).toBe(200);
+    // The general limit still holds for the whole /64, 120 a minute: 21 so far, as the blocked request never counted.
+    for (let i = 0; i < 99; i++) await me(token, '2001:db8:0:1::' + (i + 1).toString(16));
+    expect(await me(token, '2001:db8:0:1::abcd')).toBe(429);
+    expect(await me(token, '2001:db8:0:2::1')).toBe(200);
+  });
+
+  it('counts clients by IPv4 address or IPv6 /64', () => {
+    expect(clientKey('::ffff:89.64.1.2')).toBe('89.64.1.2');
+    expect(clientKey('89.64.1.3')).toBe('89.64.1.3');
+    expect(clientKey('2001:db8:1:2:3:4:5:6')).toBe('2001:db8:1:2::/64');
+    expect(clientKey('fe80::1%eth0')).toBe('fe80::/64');
+    expect(clientKey(undefined)).toBe('');
+  });
+
+  it('blocks a token an address keeps sending after many refusals', async () => {
     const db = openDatabase(':memory:');
     const appApi = buildAppServer({ home: testHome(), members: new Members(db), actions: new Actions(db), rooms: new Rooms(db), version: 't' });
     const codes: number[] = [];

@@ -2,6 +2,20 @@
 
 Package versions are `X.Y.Z-NNNN`: the release, and a build number that only goes up.
 
+## 1.4.1 (8 December 2026)
+
+Security fixes.
+
+- Restoring `hub-backup.db` takes only its data: anything else added to the file in the shared folder, such as a planted sign-in or phone key, is left out. The Status page shows the last restore
+- Restoring a Zigbee backup takes only the network, devices and groups from Zigbee2MQTT's configuration
+- Pausing Zigbee for a gateway swap, using a new gateway and changing the adapter type ask for the admin password again
+- Phones can be paired from outside the home network only while Using the app away from home is on
+- A phone with a refused key no longer blocks other phones behind the same mobile carrier address; request limits count IPv6 by network
+- New status tiles are hidden from app users whose new items are hidden, like new actions and rooms. Existing tiles stay as they are
+- Uninstalling with Delete data also deletes every gateway's Zigbee data, the safety copies and the logs in the package's folder
+- What restores replace is kept for the last 3 restores; start-error.log in the shared folder leaves out lines that may hold a key or password
+- Updated Node.js to 22.23.5 (security release) and Zigbee2MQTT to 2.14.4
+
 ## 1.4.0 (6 December 2026)
 
 - Moving to a new gateway while the old one still works, for example from an SLZB-06MU to an SLZB-MR5U, without pairing devices again: **Replace the gateway → Pause Zigbee for the swap** stops Zigbee2MQTT while the old gateway is connected, so the backup is up to the minute, and shows the network's coordinator address (IEEE) to copy onto the new gateway. After **Use the new gateway**, SynBee checks that the new gateway carries that address, and pauses Zigbee again with an alarm if it doesn't. The swap can be cancelled until then

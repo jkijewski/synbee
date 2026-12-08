@@ -2,9 +2,9 @@ import crypto from 'node:crypto';
 import { transaction, type Db } from './db.js';
 
 // App members (0020): the people who use the mobile app, what each may use, their paired phones and pairing codes.
-// Permissions are stored as revocations. Each member has a choice for new actions and rooms: allowed, or hidden until
-// the owner allows them (the default for a new member); for "hidden", database triggers add the revocation when an
-// action or room is created (db.ts). Apart from those triggers, the only writer of the members tables.
+// Permissions are stored as revocations. Each member has a choice for new actions, rooms and status tiles: allowed, or
+// hidden until the owner allows them (the default for a new member); for "hidden", database triggers add the revocation
+// when one is created (db.ts). Apart from those triggers, the only writer of the members tables.
 
 export const PAIRING_TTL_MS = 10 * 60 * 1000;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -28,7 +28,7 @@ export interface Member {
   devicesWithoutRoom: boolean;
   /** May pause alerts from the app (off until the owner allows it). */
   mayPauseAlerts: boolean;
-  /** Whether actions and rooms created from now on are allowed, or hidden until the owner allows them. */
+  /** Whether actions, rooms and status tiles created from now on are allowed, or hidden until the owner allows them. */
   newItemsAllowed: boolean;
   phones: Phone[];
   /** When the member's current pairing code expires, if one is waiting. */
@@ -104,7 +104,7 @@ export class Members {
   create(input: { name?: unknown }): Member {
     const name = cleanName(input.name, 'Name', 40);
     this.checkUnique(name, null);
-    // A new member starts with new actions and rooms hidden until the owner allows them.
+    // A new member starts with new actions, rooms and status tiles hidden until the owner allows them.
     const id = Number(this.db.prepare('INSERT INTO members (name, new_items_allowed) VALUES (?, 0)').run(name).lastInsertRowid);
     return this.get(id)!;
   }

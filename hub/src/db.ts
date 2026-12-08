@@ -267,6 +267,24 @@ const migrations: string[] = [
    END;`,
   // Room colours (0012): the automatic colour a room got, kept so it never changes; rooms.ts fills it in.
   `ALTER TABLE rooms ADD COLUMN auto_color TEXT;`,
+  // New status tiles follow the same choice as new actions and rooms (0020); existing tiles stay as they are. Sensor
+  // groups and checks count from their creation, shown as a tile or not, and take their rows along when deleted,
+  // since SQLite gives their ids out again.
+  `CREATE TRIGGER new_device_tile_hidden AFTER INSERT ON device_tiles BEGIN
+     INSERT OR IGNORE INTO member_hidden_tiles (member_id, tile) SELECT id, 'device:' || NEW.ieee FROM members WHERE new_items_allowed = 0;
+   END;
+   CREATE TRIGGER new_sensor_group_hidden AFTER INSERT ON sensor_groups BEGIN
+     INSERT OR IGNORE INTO member_hidden_tiles (member_id, tile) SELECT id, 'sensors:' || NEW.id FROM members WHERE new_items_allowed = 0;
+   END;
+   CREATE TRIGGER new_check_hidden AFTER INSERT ON checks BEGIN
+     INSERT OR IGNORE INTO member_hidden_tiles (member_id, tile) SELECT id, 'check:' || NEW.id FROM members WHERE new_items_allowed = 0;
+   END;
+   CREATE TRIGGER sensor_group_tile_deleted AFTER DELETE ON sensor_groups BEGIN
+     DELETE FROM member_hidden_tiles WHERE tile = 'sensors:' || OLD.id;
+   END;
+   CREATE TRIGGER check_tile_deleted AFTER DELETE ON checks BEGIN
+     DELETE FROM member_hidden_tiles WHERE tile = 'check:' || OLD.id;
+   END;`,
 ];
 
 /** Copies of the database taken before migrations, kept next to it: the last few only. */

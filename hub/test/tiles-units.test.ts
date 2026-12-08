@@ -1,5 +1,8 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { openDatabase } from '../src/db.js';
+import { LATEST_SCHEMA, openDatabase } from '../src/db.js';
 import { DeviceViews } from '../src/device-views.js';
 import { Devices } from '../src/devices.js';
 import { LightGroups } from '../src/groups.js';
@@ -11,6 +14,8 @@ import { inUnit, setTemperatureUnit, temperatureColor, toFahrenheit } from '../s
 import { FakeDevices } from './fake-devices.js';
 
 // Number tiles, the owner's words on yes/no tiles, the temperature unit, and who sees which tile.
+/** The schema version that made new tiles follow each member's choice for new items. */
+const TILES_SCHEMA = LATEST_SCHEMA;
 const DOOR = '0x00158d0000000101';
 const CLIMATE = '0x00158d0000000107';
 
@@ -64,5 +69,32 @@ describe('device tiles', () => {
     expect(members.tileAllowed(tom.id, 'sensors:1')).toBe(false);
     expect(members.tileAccess('sensors:1').map((m) => [m.name, m.allowed])).toEqual([['Anna', true], ['Tom', false]]);
     expect(() => members.setTileAccess('nonsense', [])).toThrow(/Unknown tile/);
+  });
+
+  it('hides new tiles from members whose new items are hidden, and keeps existing ones as they were', () => {
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'synbee-tiles-')), 'hub.db');
+    const old = openDatabase(file, TILES_SCHEMA - 1);
+    old.exec(`INSERT INTO members (name, new_items_allowed) VALUES ('Anna', 0), ('Kasia', 1);
+      INSERT INTO sensor_groups (name, kind) VALUES ('Windows', 'contact');`);
+    old.close();
+    const db = openDatabase(file);
+    const members = new Members(db);
+    const [anna, kasia] = members.list().map((m) => m.id) as [number, number];
+    const sees = (tile: string) => [members.tileAllowed(anna, tile), members.tileAllowed(kasia, tile)];
+    expect(sees('sensors:1')).toEqual([true, true]);
+    db.exec("INSERT INTO sensor_groups (name, kind, tile) VALUES ('Doors', 'contact', 0)");
+    db.exec("INSERT INTO checks (name, if_json, true_text, true_level, false_text, false_level) VALUES ('Ready', '{}', 'a', 'fine', 'b', 'info')");
+    const tiles = new DeviceTiles(db);
+    tiles.set(DOOR, true, 'contact');
+    for (const tile of ['sensors:2', 'check:1', `device:${DOOR}`]) expect(sees(tile)).toEqual([false, true]);
+    // Once allowed, changing the tile doesn't hide it again.
+    members.setTileAccess(`device:${DOOR}`, [anna, kasia]);
+    tiles.set(DOOR, true, null);
+    expect(sees(`device:${DOOR}`)).toEqual([true, true]);
+    // A deleted item's choices don't pass to the next one with its id.
+    members.setTileAccess('sensors:2', []);
+    db.exec("DELETE FROM sensor_groups WHERE id = 2; INSERT INTO sensor_groups (name, kind) VALUES ('Gates', 'contact')");
+    expect(sees('sensors:2')).toEqual([false, true]);
+    db.close();
   });
 });

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { LATEST_SCHEMA, openDatabase, transaction } from './db.js';
 
 // Where the database lives (0006). It holds the admin password hash, sessions and the phones' token hashes, so it is in
 // the package's private folder, never in the shared folder. The share gets a daily copy without those secrets, which
@@ -134,24 +135,126 @@ export function snapshotWithoutSecrets(snapshotFile: string, tmpDir: string): Bu
   }
 }
 
+/** The outcome of the wizard's last database restore, next to its request in the private folder. */
+export const restoreResultFile = (marker: string) => `${marker}-result.json`;
+
+export interface DatabaseRestore {
+  at: string;
+  ok: boolean;
+  /** The file it was restored from, and when that file was written. */
+  source: string;
+  sourceWrittenAt: string | null;
+  message: string;
+}
+
+/** Copies a regular file, never through a symbolic link, so what is checked is what is used. */
+function copyPrivately(from: string, to: string): Date {
+  const fd = fs.openSync(from, fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK);
+  try {
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile()) throw new Error(`${path.basename(from)} is not a file`);
+    const out = fs.openSync(to, 'wx', 0o600);
+    try {
+      const chunk = Buffer.alloc(1024 * 1024);
+      for (let n = fs.readSync(fd, chunk); n > 0; n = fs.readSync(fd, chunk)) fs.writeFileSync(out, chunk.subarray(0, n));
+    } finally {
+      fs.closeSync(out);
+    }
+    return stat.mtime;
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
 /**
- * Puts the share's copy in place of the database, when the package wizard asked for it (the marker file). The current
- * database is kept next to it as hub.db.before-restore-<time>. Returns what it did, or '' with no request.
+ * Builds a database at `target` from the rows of an untrusted one. The schema is the hub's own, at the file's version
+ * (openDatabase migrates it later); nothing but rows of known tables and columns comes from the file, so its
+ * triggers, views and indexes stay behind. Secrets are cleared as in the share's copy, even if the file has some.
+ */
+function rebuildFromRows(untrusted: string, target: string): void {
+  const check = new DatabaseSync(untrusted);
+  let version: number;
+  try {
+    check.exec('PRAGMA trusted_schema = OFF');
+    const result = check.prepare('PRAGMA integrity_check').get() as { integrity_check: string };
+    if (result.integrity_check !== 'ok') throw new Error(`the file is damaged: ${result.integrity_check}`);
+    version = (check.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
+  } finally {
+    check.close();
+  }
+  if (version < 1) throw new Error('the file is not a SynBee database');
+  if (version > LATEST_SCHEMA) throw new Error(`the file is from a newer SynBee (database version ${version}, this one knows ${LATEST_SCHEMA})`);
+  const db = openDatabase(target, version);
+  try {
+    db.exec('PRAGMA trusted_schema = OFF; PRAGMA foreign_keys = OFF;');
+    db.exec(`ATTACH ${quote(untrusted)} AS untrusted`);
+    const name = (n: string) => `"${n.replace(/"/g, '""')}"`;
+    const tables = db.prepare("SELECT name FROM main.sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as Array<{ name: string }>;
+    // The hub's own triggers react to new items; restored rows aren't new.
+    const triggers = db.prepare("SELECT name, sql FROM main.sqlite_master WHERE type = 'trigger'").all() as Array<{ name: string; sql: string }>;
+    // Real tables only: not a view or virtual table under a known name.
+    const isTable = db.prepare("SELECT 1 FROM pragma_table_list WHERE schema = 'untrusted' AND type = 'table' AND name = ?");
+    const columns = db.prepare('SELECT name FROM pragma_table_info(?, ?)');
+    const columnsOf = (table: string, schema: string) => (columns.all(table, schema) as Array<{ name: string }>).map((c) => c.name);
+    transaction(db, () => {
+      for (const t of triggers) db.exec(`DROP TRIGGER main.${name(t.name)}`);
+      for (const { name: table } of tables) {
+        if (!isTable.get(table)) continue;
+        const theirs = new Set(columnsOf(table, 'untrusted'));
+        const shared = columnsOf(table, 'main').filter((c) => theirs.has(c)).map(name).join(', ');
+        if (!shared) continue;
+        db.exec(`DELETE FROM main.${name(table)}`);
+        db.exec(`INSERT INTO main.${name(table)} (${shared}) SELECT ${shared} FROM untrusted.${name(table)} ORDER BY rowid`);
+      }
+      for (const [table, sql] of SECRETS) if (tables.some((t) => t.name === table)) db.exec(sql);
+      for (const t of triggers) db.exec(t.sql);
+    });
+    db.exec('DETACH untrusted; PRAGMA journal_mode = DELETE;');
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Restores the database from the share's copy, when the package wizard asked for it (the marker file). Anyone who can
+ * write to the share could have changed that copy, so only its rows are taken (rebuildFromRows). The current database
+ * is kept next to it as hub.db.before-restore-<time>; a copy that can't be used changes nothing. The outcome is
+ * recorded next to the marker. Returns what it did, or '' with no request.
  */
 export function restoreFromShareCopy(marker: string, copyFile: string, dbFile: string, now = new Date()): string {
   if (!fs.existsSync(marker)) return '';
+  const source = path.basename(copyFile);
+  const untrusted = `${dbFile}.untrusted`;
+  const fresh = `${dbFile}.restoring`;
+  const cleanUp = () => {
+    for (const f of [untrusted, fresh].flatMap((x) => [...sideFiles(x), `${x}-journal`])) fs.rmSync(f, { force: true });
+  };
+  let ok = false;
+  let sourceWrittenAt: string | null = null;
+  let message: string;
   try {
-    if (!fs.existsSync(copyFile)) return `no ${path.basename(copyFile)} in the data folder; nothing restored`;
-    fingerprint(copyFile);
+    if (!fs.existsSync(copyFile)) throw new Error(`no ${source} in the data folder`);
+    fs.mkdirSync(path.dirname(dbFile), { recursive: true, mode: 0o700 });
+    cleanUp();
+    sourceWrittenAt = copyPrivately(copyFile, untrusted).toISOString();
+    rebuildFromRows(untrusted, fresh);
+    fs.chmodSync(fresh, 0o600);
     let kept = '';
     if (fs.existsSync(dbFile)) {
       kept = `${dbFile}.before-restore-${now.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, '')}`;
       copyChecked(dbFile, kept);
-      for (const f of sideFiles(dbFile)) fs.rmSync(f, { force: true });
+      for (const f of sideFiles(dbFile).slice(1)) fs.rmSync(f, { force: true });
     }
-    copyChecked(copyFile, dbFile);
-    return `restored the database from ${copyFile}${kept ? `; the previous one is kept as ${path.basename(kept)}` : ''}`;
+    fs.renameSync(fresh, dbFile);
+    ok = true;
+    message = `restored the database from ${copyFile}${kept ? `; the previous one is kept as ${path.basename(kept)}` : ''}`;
+  } catch (err) {
+    message = `nothing restored: ${(err as Error).message}`;
   } finally {
+    cleanUp();
     fs.rmSync(marker, { force: true });
   }
+  const result: DatabaseRestore = { at: now.toISOString(), ok, source, sourceWrittenAt, message };
+  fs.writeFileSync(restoreResultFile(marker), `${JSON.stringify(result)}\n`, { mode: 0o600 });
+  return message;
 }

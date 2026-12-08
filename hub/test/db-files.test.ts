@@ -136,4 +136,64 @@ describe('the copy without secrets', () => {
     expect(restoreFromShareCopy(marker, path.join(share, 'hub-backup.db'), path.join(priv, 'hub.db'))).toMatch(/nothing restored/);
     expect(fs.existsSync(marker)).toBe(false);
   });
+
+  it('takes only rows from the copy: planted triggers, views, sessions and phone tokens are gone', () => {
+    const { share, priv } = dirs();
+    fs.mkdirSync(priv, { recursive: true });
+    const copy = path.join(share, 'hub-backup.db');
+    const db = filledDatabase(path.join(priv, 'hub.db'));
+    writeShareCopy(db, copy);
+    db.close();
+    const planted = new DatabaseSync(copy);
+    planted.exec(`
+      UPDATE member_phones SET token_hash = 'planted-token';
+      UPDATE users SET password_hash = 'planted-hash';
+      INSERT INTO sessions VALUES ('planted-session', 1, 99999999999999);
+      CREATE TRIGGER again AFTER DELETE ON sessions BEGIN INSERT INTO sessions VALUES ('planted-again', 1, 99999999999999); END;
+      CREATE TRIGGER later AFTER INSERT ON rooms BEGIN INSERT INTO sessions VALUES ('planted-later', 1, 99999999999999); END;
+      CREATE VIEW extra AS SELECT * FROM sessions;
+      CREATE TABLE unknown_table (x);
+      DROP TABLE checks;
+      CREATE VIEW checks AS SELECT 1 AS id;
+    `);
+    planted.close();
+    const marker = path.join(priv, 'restore-database');
+    fs.writeFileSync(marker, '');
+    expect(restoreFromShareCopy(marker, copy, path.join(priv, 'hub.db'))).toMatch(/^restored/);
+    const restored = openDatabase(path.join(priv, 'hub.db'));
+    new Rooms(restored).create({ name: 'After' });
+    expect(secrets(path.join(priv, 'hub.db'))).toMatchObject({ password: { password_hash: null }, sessions: { n: 0 }, codes: { n: 0 }, tokens: [{ token_hash: expect.stringMatching(/^cleared:/) }] });
+    const schema = (d: DatabaseSync) => d.prepare('SELECT type, name, sql FROM sqlite_master ORDER BY type, name').all();
+    expect(schema(restored)).toEqual(schema(openDatabase(':memory:')));
+    restored.close();
+    expect(JSON.parse(fs.readFileSync(`${marker}-result.json`, 'utf8'))).toMatchObject({ ok: true, source: 'hub-backup.db', sourceWrittenAt: expect.any(String) });
+    expect(fs.readdirSync(priv).filter((n) => /untrusted|restoring/.test(n))).toEqual([]);
+  });
+
+  it('restores a copy of an older version, and leaves the database alone when the copy is unusable', () => {
+    const { share, priv } = dirs();
+    fs.mkdirSync(priv, { recursive: true });
+    const copy = path.join(share, 'hub-backup.db');
+    const file = path.join(priv, 'hub.db');
+    const marker = path.join(priv, 'restore-database');
+    const old = openDatabase(copy, 17);
+    old.exec("INSERT INTO rooms (name) VALUES ('Old room')");
+    old.close();
+    fs.writeFileSync(marker, '');
+    expect(restoreFromShareCopy(marker, copy, file)).toMatch(/^restored/);
+    const db = openDatabase(file);
+    expect(new Rooms(db).list().map((r) => r.name)).toEqual(['Old room']);
+    db.close();
+    const before = fs.readFileSync(file);
+    const newer = new DatabaseSync(copy);
+    newer.exec('PRAGMA user_version = 9999');
+    newer.close();
+    for (const spoil of [() => undefined, () => fs.writeFileSync(copy, 'not a database'), () => (fs.rmSync(copy), fs.symlinkSync(file, copy))]) {
+      spoil();
+      fs.writeFileSync(marker, '');
+      expect(restoreFromShareCopy(marker, copy, file)).toMatch(/^nothing restored/);
+      expect(fs.readFileSync(file).equals(before)).toBe(true);
+      expect(fs.existsSync(marker)).toBe(false);
+    }
+  });
 });

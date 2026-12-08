@@ -17,7 +17,9 @@ case "${1:-}" in
         sleep 2
         if ! supervisor_running; then
             # The package's own logs aren't reachable without SSH, so copy the start errors where the owner can read them.
-            tail -n 60 "$PKGVAR/logs/start.log" "$PKGVAR/logs/supervisor.log" > "$DATA/start-error.log" 2>/dev/null || true
+            # Lines that could hold a key or password stay out of the share: the same words as SECRET in hub/src/logs.ts.
+            tail -n 60 "$PKGVAR/logs/start.log" "$PKGVAR/logs/supervisor.log" 2>/dev/null \
+                | grep -a -v -i -E '(network_key|ext_pan_id|password|passphrase|secret|token|authorization)' > "$DATA/start-error.log" || true
             echo "The hub failed to start; see start-error.log in the data folder." >&2
             exit 1
         fi

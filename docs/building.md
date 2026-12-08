@@ -30,7 +30,7 @@ package/synbee-spk/build.sh 1.0.0-0001 armv8
 
 The build:
 
-1. downloads the pinned Node.js for the architecture and checks it against Node.js's checksums;
+1. downloads the pinned Node.js for the architecture and checks it against Node.js's checksums, and the checksums' signature against Node.js's release keys (needs `gpgv`; without it, the build warns);
 2. builds the hub and web UI from a clean output folder, installs production dependencies and the pinned Zigbee2MQTT, and keeps only the serial-port binary for the architecture;
 3. writes `THIRD-PARTY-NOTICES.txt`, copies `LICENSE`, `DISCLAIMER.md` and the GPL sources from `third-party/sources`, and fails if a bundled GPL package has no source there;
 4. draws the icons, generates and checks `INFO`, and writes `synbee-<version>-<arch>.spk` with a `.sha256` and a `.build` file (source commit, Node.js and Zigbee2MQTT versions) into `~/hub-builds`.

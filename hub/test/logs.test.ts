@@ -4,7 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { openDatabase } from '../src/db.js';
 import { buildInternalServer } from '../src/server.js';
-import { tailLog } from '../src/logs.js';
+import { SECRET, tailLog } from '../src/logs.js';
 import { signIn } from './helpers.js';
 
 describe('package logs', () => {
@@ -25,5 +25,10 @@ describe('package logs', () => {
     expect(JSON.stringify(lines)).not.toMatch(/\[1, 2, 3\]|abc/);
     expect((await app.inject({ method: 'GET', url: '/api/logs/other', headers })).statusCode).toBe(404);
     await app.close();
+  });
+
+  it("keeps the same lines out of the share's start-error.log", () => {
+    const script = fs.readFileSync(path.resolve(__dirname, '../../package/synbee-spk/scripts/start-stop-status'), 'utf8');
+    expect(script).toContain(`grep -a -v -i -E '${SECRET.source}'`);
   });
 });

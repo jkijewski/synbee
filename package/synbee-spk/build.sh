@@ -12,7 +12,7 @@ case "$ARCH" in
     armv8) NODE_ARCH="arm64" ;;
     *) echo "Unknown arch: $ARCH (use x86_64 or armv8)" >&2; exit 1 ;;
 esac
-NODE_VERSION="v22.23.4"
+NODE_VERSION="v22.23.5"
 PKG="synbee"
 SRC="$(cd "$(dirname "$0")" && pwd)"
 HUB="$(cd "$SRC/../../hub" && pwd)"
@@ -29,6 +29,20 @@ mkdir -p -- "$CACHE"
 if [ ! -f "$CACHE/$NODE_TAR" ]; then
     curl -sfL -o "$CACHE/$NODE_TAR" "https://nodejs.org/dist/$NODE_VERSION/$NODE_TAR"
     curl -sfL -o "$CACHE/SHASUMS256.txt" "https://nodejs.org/dist/$NODE_VERSION/SHASUMS256.txt"
+fi
+# The checksums must be signed by a Node.js releaser (keys from nodejs/release-keys, cached; fetched again once if the
+# signature doesn't verify, for a releaser added since).
+if command -v gpgv >/dev/null; then
+    KEYRING="$OUT/cache/nodejs-release-keys.kbx"
+    fetch_keys() { curl -sfL -o "$KEYRING.new" "https://github.com/nodejs/release-keys/raw/HEAD/gpg/pubring.kbx" && mv -- "$KEYRING.new" "$KEYRING"; }
+    verify_sums() { rm -f -- "$WORK/SHASUMS256.txt"; gpgv --quiet --keyring "$KEYRING" --output "$WORK/SHASUMS256.txt" "$CACHE/SHASUMS256.txt.asc" 2>"$WORK/gpgv.log"; }
+    [ -f "$CACHE/SHASUMS256.txt.asc" ] || curl -sfL -o "$CACHE/SHASUMS256.txt.asc" "https://nodejs.org/dist/$NODE_VERSION/SHASUMS256.txt.asc"
+    [ -f "$KEYRING" ] || fetch_keys
+    verify_sums || { fetch_keys && verify_sums; } || { cat "$WORK/gpgv.log" >&2; echo "Bad signature on Node.js's SHASUMS256.txt" >&2; exit 1; }
+    # Only the signed text counts from here on.
+    cp -- "$WORK/SHASUMS256.txt" "$CACHE/SHASUMS256.txt"
+else
+    echo "Warning: gpgv not found; the signature of Node.js's checksums was not checked." >&2
 fi
 (cd "$CACHE" && grep " $NODE_TAR\$" SHASUMS256.txt | sha256sum -c --quiet -)
 

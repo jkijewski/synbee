@@ -43,6 +43,14 @@ git -C "$ROOT" cat-file -e "$commit^{commit}" 2>/dev/null || { echo "The package
 info_version=$(tar -xOf "$SPK" INFO | sed -n 's/^version="\(.*\)"$/\1/p')
 [ "$info_version" = "$VERSION" ] || { echo "The package says it is $info_version, not $VERSION" >&2; exit 1; }
 
+# Never publish an outdated Node.js: the package's must be the newest of its release line.
+node_version=$(sed -n 's/^node: \(v[0-9.]*\) .*/\1/p' "$SPK.build")
+newest_node=$(curl -sfL https://nodejs.org/dist/index.json | python3 -I -c '
+import json, sys
+line = sys.argv[1].split(".")[0] + "."
+print(max((r["version"] for r in json.load(sys.stdin) if r["version"].startswith(line)), key=lambda v: [int(x) for x in v[1:].split(".")]))' "$node_version")
+[ "$node_version" = "$newest_node" ] || { echo "The package has Node.js $node_version, but $newest_node is out: raise NODE_VERSION in build.sh and build again" >&2; exit 1; }
+
 # Release notes: this release's section of CHANGELOG.md, as of the package's source commit.
 notes=$(git -C "$ROOT" show "$commit:CHANGELOG.md" | awk -v r="$RELEASE" '$0 ~ "^## "r" " {on=1; next} /^## / {on=0} on' | sed '/./,$!d')
 [ -n "$notes" ] || { echo "CHANGELOG.md at $commit has no section for $RELEASE" >&2; exit 1; }

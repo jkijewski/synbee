@@ -15,7 +15,8 @@ if [ "${wizard_delete_data:-false}" = "true" ] && [ "${wizard_delete_confirm:-}"
             ;;
         *) echo "Refusing to delete unexpected path: '$target'" ;;
     esac
-    rm -rf -- "$PKGVAR/secrets" "$PKGVAR/hub" "$PKGVAR/zigbee2mqtt" "$PKGVAR/zigbee2mqtt.moving"
+    # Every gateway's Zigbee2MQTT data with its staged and replaced copies: they all hold a network key.
+    rm -rf -- "$PKGVAR/secrets" "$PKGVAR/hub" "$PKGVAR"/zigbee2mqtt* "$PKGVAR/snapshots" "$PKGVAR/logs"
     rm -f -- "$CONFIG"
 else
     load_config && echo "Data kept in shared folder '$DATA_SHARE', folder '$PKG'."

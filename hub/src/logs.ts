@@ -6,7 +6,7 @@ import path from 'node:path';
 
 export const LOG_NAMES = ['hub', 'zigbee2mqtt', 'supervisor'] as const;
 export type LogName = (typeof LOG_NAMES)[number];
-const SECRET = /(network_key|ext_pan_id|password|passphrase|secret|token|authorization)/i;
+export const SECRET = /(network_key|ext_pan_id|password|passphrase|secret|token|authorization)/i;
 // eslint-disable-next-line no-control-regex
 const ANSI = /\u001b\[[0-9;]*m/g;
 

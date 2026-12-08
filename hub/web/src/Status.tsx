@@ -366,6 +366,8 @@ export function BackupPanel({ status, onChange, network = 1 }: { status: BackupS
   );
 }
 
+type MessagePlace = 'top' | 'find' | 'pause' | 'replace' | 'restore';
+
 export function ReplacePanel({ state, onChange, network = 1 }: { state: CoordinatorState | null; onChange: () => void; network?: number }) {
   const [address, setAddress] = useState('');
   const [oldDisconnected, setOldDisconnected] = useState(false);
@@ -375,7 +377,8 @@ export function ReplacePanel({ state, onChange, network = 1 }: { state: Coordina
   const [file, setFile] = useState<File | null>(null);
   const [passphrase, setPassphrase] = useState('');
   const [password, setPassword] = useState('');
-  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+  // Shown next to the button it answers, or at the top when that button's part of the section goes away.
+  const [message, setMessage] = useState<{ text: string; error: boolean; at: MessagePlace } | null>(null);
   const [found, setFound] = useState<Array<{ name: string; address: string }> | null>(null);
   const [searching, setSearching] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -391,43 +394,44 @@ export function ReplacePanel({ state, onChange, network = 1 }: { state: Coordina
   const find = async () => {
     setSearching(true);
     setFound(null);
+    setMessage(null);
     try {
       setFound((await api<{ found: Array<{ name: string; address: string }> }>('GET', '/api/gateway/discover')).found);
     } catch (err) {
-      setMessage({ text: (err as ApiError).message, error: true });
+      setMessage({ text: (err as ApiError).message, error: true, at: 'find' });
     } finally {
       setSearching(false);
     }
   };
 
-  const run = async (fn: () => Promise<string>) => {
+  const run = async (at: MessagePlace, doneAt: MessagePlace, fn: () => Promise<string>) => {
     setMessage(null);
     setBusy(true);
     try {
-      setMessage({ text: await fn(), error: false });
+      setMessage({ text: await fn(), error: false, at: doneAt });
       onChange();
       setTimeout(onChange, 3000);
     } catch (err) {
-      setMessage({ text: (err as ApiError).message, error: true });
+      setMessage({ text: (err as ApiError).message, error: true, at });
     } finally {
       setBusy(false);
     }
   };
   const pause = () =>
-    run(async () => {
+    run('pause', 'top', async () => {
       await api('POST', onGateway('/api/coordinator/swap/pause', network), { password: adminPassword });
       setAdminPassword('');
       return 'Zigbee is pausing. Zigbee2MQTT writes a fresh backup as it stops; wait for the tick below.';
     });
   const cancel = () => {
     if (!window.confirm('Cancel the swap? Plug the old gateway back in first: Zigbee2MQTT starts on it again.')) return;
-    void run(async () => {
+    void run('replace', 'top', async () => {
       const r = await api<{ address: string }>('POST', onGateway('/api/coordinator/swap/cancel', network));
       return `Swap cancelled. Zigbee2MQTT starts again on tcp://${r.address}.`;
     });
   };
   const replace = () =>
-    run(async () => {
+    run('replace', swap ? 'top' : 'replace', async () => {
       const r = await api<{ address: string; restarted: boolean; swap: boolean }>('POST', onGateway('/api/coordinator/replace', network), {
         address,
         oldDisconnected,
@@ -440,7 +444,7 @@ export function ReplacePanel({ state, onChange, network = 1 }: { state: Coordina
       if (!r.restarted) return `Saved tcp://${r.address}; restart the package to use it.`;
       return r.swap
         ? `Zigbee2MQTT is starting on tcp://${r.address}. SynBee checks that it carries the network's address, and pauses again if it doesn't.`
-        : `Zigbee2MQTT is restarting with tcp://${r.address}. Check the result below in a minute.`;
+        : `Zigbee2MQTT is restarting with tcp://${r.address}. Check the result at the top of this section in a minute.`;
     });
 
   const restore = async () => {
@@ -450,13 +454,19 @@ export function ReplacePanel({ state, onChange, network = 1 }: { state: Coordina
       const r = await api<{ coordinatorIeee: string | null; restarting: boolean }>('POST', onGateway('/api/backup/restore', network), { archive: await toBase64(file), passphrase, password });
       setPassphrase('');
       setPassword('');
-      setMessage({ text: `Backup accepted (network of coordinator ${r.coordinatorIeee ?? 'unknown'}). ${r.restarting ? 'Zigbee2MQTT is restarting with it.' : 'Restart the package to use it.'}`, error: false });
+      setMessage({ text: `Backup accepted (network of coordinator ${r.coordinatorIeee ?? 'unknown'}). ${r.restarting ? 'Zigbee2MQTT is restarting with it.' : 'Restart the package to use it.'}`, error: false, at: 'restore' });
       setTimeout(onChange, 15000);
     } catch (err) {
-      setMessage({ text: (err as ApiError).message, error: true });
+      setMessage({ text: (err as ApiError).message, error: true, at: 'restore' });
     }
   };
 
+  const note = (at: MessagePlace) =>
+    message?.at === at && (
+      <p className={`mt-2 mb-0 ${message.error ? 'text-danger' : 'text-success'}`} role={message.error ? 'alert' : 'status'}>
+        {message.text}
+      </p>
+    );
   const addressPicker = (
     <>
       <div className="row g-2 align-items-end mb-2">
@@ -478,6 +488,7 @@ export function ReplacePanel({ state, onChange, network = 1 }: { state: Coordina
           </button>
         </div>
       </div>
+      {note('find')}
       {found && found.length === 0 && <p className="muted small mb-2">No gateway announced itself. Enter its address by hand; it's shown in the gateway's own web page and on the router.</p>}
       {found && found.length > 0 && (
         <div className="d-flex flex-wrap align-items-center gap-2 small mb-2">
@@ -524,6 +535,8 @@ export function ReplacePanel({ state, onChange, network = 1 }: { state: Coordina
         </p>
       )}
 
+      {message?.at === 'top' && <div className="mb-3">{note('top')}</div>}
+
       {swap?.state === 'verifying' && (
         <div className="alert alert-info small">
           Starting on the new gateway (tcp://{swap.newAddress}). SynBee checks that it carries the network's address <code>{swap.ieee}</code> and pauses Zigbee
@@ -564,7 +577,7 @@ export function ReplacePanel({ state, onChange, network = 1 }: { state: Coordina
           {tick('replace-ieee', ieeeCopied, setIeeeCopied, <>The new gateway carries the network's address {swap.ieee}</>)}
           {tick('replace-chip', sameChipFamily, setSameChipFamily, 'It has the same chip family (Silicon Labs, EmberZNet)')}
           {passwordField('replace-password')}
-          <div className="d-flex gap-2 mt-2 mb-4">
+          <div className="d-flex gap-2 mt-2">
             <button className="btn btn-primary btn-sm" disabled={busy || !swap.backupFresh || !address || !oldDisconnected || !ieeeCopied || !sameChipFamily || !adminPassword} onClick={() => void replace()}>
               Use the new gateway
             </button>
@@ -572,6 +585,7 @@ export function ReplacePanel({ state, onChange, network = 1 }: { state: Coordina
               Cancel the swap
             </button>
           </div>
+          <div className="mb-4">{note('replace')}</div>
         </>
       )}
 
@@ -588,6 +602,7 @@ export function ReplacePanel({ state, onChange, network = 1 }: { state: Coordina
               Pause Zigbee for the swap
             </button>
             {(!state.connected || !state.info?.coordinator.ieee) && <span className="muted small ms-2">Needs the gateway in use to be connected.</span>}
+            {note('pause')}
           </div>
           <h3 className="h5 mb-2">The gateway has failed</h3>
           <ol className="small mb-3">
@@ -607,6 +622,7 @@ export function ReplacePanel({ state, onChange, network = 1 }: { state: Coordina
             <button className="btn btn-primary btn-sm" disabled={busy || !address || !oldDisconnected || !sameChipFamily || !adminPassword} onClick={() => void replace()}>
               Use the new gateway
             </button>
+            {note('replace')}
           </div>
         </>
       )}
@@ -643,8 +659,8 @@ export function ReplacePanel({ state, onChange, network = 1 }: { state: Coordina
         <button className="btn btn-outline-secondary btn-sm" disabled={!file || !passphrase || !password} onClick={() => void restore()}>
           Restore
         </button>
+        {note('restore')}
       </div>
-      {message && <p className={message.error ? 'text-danger' : 'text-success'}>{message.text}</p>}
     </div>
   );
 }

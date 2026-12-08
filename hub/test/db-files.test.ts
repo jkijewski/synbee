@@ -9,6 +9,7 @@ import { openDatabase } from '../src/db.js';
 import { Members } from '../src/members.js';
 import { Rooms } from '../src/rooms.js';
 import { buildInternalServer } from '../src/server.js';
+import { HOME_NETWORKS_KEY, LOCATION_KEY, Settings } from '../src/settings.js';
 import { signIn } from './helpers.js';
 
 // The database in the private folder, and the share's copy without secrets (0006).
@@ -170,6 +171,24 @@ describe('the copy without secrets', () => {
     restored.close();
     expect(JSON.parse(fs.readFileSync(`${marker}-result.json`, 'utf8'))).toMatchObject({ ok: true, source: 'hub-backup.db', sourceWrittenAt: expect.any(String) });
     expect(fs.readdirSync(priv).filter((n) => /untrusted|restoring/.test(n))).toEqual([]);
+  });
+
+  it('leaves the extra home networks of the copy out, and keeps the other settings', () => {
+    const { share, priv } = dirs();
+    fs.mkdirSync(priv, { recursive: true });
+    const copy = path.join(share, 'hub-backup.db');
+    const db = filledDatabase(path.join(priv, 'hub.db'));
+    new Settings(db).set(HOME_NETWORKS_KEY, ['203.0.113.0/24']);
+    new Settings(db).set(LOCATION_KEY, { latitude: 54.5, longitude: 18.5 });
+    writeShareCopy(db, copy);
+    db.close();
+    const marker = path.join(priv, 'restore-database');
+    fs.writeFileSync(marker, '');
+    expect(restoreFromShareCopy(marker, copy, path.join(priv, 'hub.db'))).toMatch(/^restored/);
+    const restored = openDatabase(path.join(priv, 'hub.db'));
+    expect(new Settings(restored).get(HOME_NETWORKS_KEY, [])).toEqual([]);
+    expect(new Settings(restored).get(LOCATION_KEY, null)).toEqual({ latitude: 54.5, longitude: 18.5 });
+    restored.close();
   });
 
   it('restores a copy of an older version, and leaves the database alone when the copy is unusable', () => {

@@ -172,10 +172,10 @@ The hub SHALL write a daily copy of its database into the shared data folder (`h
 - **THEN** the hub starts with that copy's devices, rooms, actions and rules, keeps the database it replaced in the private folder, and phones must be paired again
 
 ### Requirement: Restoring an untrusted copy
-The database copy in the share SHALL be treated as untrusted: only rows of known tables and columns SHALL be taken from it, into a database with the hub's own schema, and the password hash, sessions, pairing codes and phone tokens SHALL be cleared. The Status page SHALL show when and from which file the last restore was done. Of what restores replace, the newest 3 copies of each kind SHALL be kept.
+The database copy in the share SHALL be treated as untrusted: only rows of known tables and columns SHALL be taken from it, into a database with the hub's own schema, and the password hash, sessions, pairing codes, phone tokens and extra home networks SHALL be cleared. The Status page SHALL show when and from which file the last restore was done. Of what restores replace, the newest 3 copies of each kind SHALL be kept.
 
 #### Scenario: A changed copy
-- **WHEN** someone with access to the share added a session, a phone token or a trigger to `hub-backup.db` before it is restored
+- **WHEN** someone with access to the share added a session, a phone token, a home network or a trigger to `hub-backup.db` before it is restored
 - **THEN** none of them is in the restored database
 
 ### Requirement: Zigbee network backup in the share

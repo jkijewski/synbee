@@ -6,7 +6,7 @@ Package versions are `X.Y.Z-NNNN`: the release, and a build number that only goe
 
 Security fixes.
 
-- Restoring `hub-backup.db` takes only its data: anything else added to the file in the shared folder, such as a planted sign-in or phone key, is left out. The Status page shows the last restore
+- Restoring `hub-backup.db` takes only its data: anything else added to the file in the shared folder, such as a planted sign-in or phone key, is left out. The Status page shows the last restore. Extra home networks aren't restored; enter them again on the Status page
 - Restoring a Zigbee backup takes only the network, devices and groups from Zigbee2MQTT's configuration
 - Pausing Zigbee for a gateway swap, using a new gateway and changing the adapter type ask for the admin password again
 - Phones can be paired from outside the home network only while Using the app away from home is on
@@ -14,6 +14,7 @@ Security fixes.
 - New status tiles are hidden from app users whose new items are hidden, like new actions and rooms. Existing tiles stay as they are
 - Uninstalling with Delete data also deletes every gateway's Zigbee data, the safety copies and the logs in the package's folder
 - The NAS backup of the Zigbee network includes a gateway address that was entered only in the install wizard, so a restored hub connects by itself
+- Messages under Replace the gateway appear next to the button they answer
 - What restores replace is kept for the last 3 restores; start-error.log in the shared folder leaves out lines that may hold a key or password
 - Updated Node.js to 22.23.5 (security release) and Zigbee2MQTT to 2.14.4
 

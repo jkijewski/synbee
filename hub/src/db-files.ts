@@ -3,6 +3,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { LATEST_SCHEMA, openDatabase, transaction } from './db.js';
 import { pruneRestoreCopies } from './restore-copies.js';
+import { HOME_NETWORKS_KEY } from './settings.js';
 
 // Where the database lives (0006). It holds the admin password hash, sessions and the phones' token hashes, so it is in
 // the package's private folder, never in the shared folder. The share gets a daily copy without those secrets, which
@@ -179,7 +180,8 @@ function copyPrivately(from: string, to: string): Date {
 /**
  * Builds a database at `target` from the rows of an untrusted one. The schema is the hub's own, at the file's version
  * (openDatabase migrates it later); nothing but rows of known tables and columns comes from the file, so its
- * triggers, views and indexes stay behind. Secrets are cleared as in the share's copy, even if the file has some.
+ * triggers, views and indexes stay behind. Secrets are cleared as in the share's copy, even if the file has some, and
+ * so are the extra home networks: an added one would open the web interface to it (0005).
  */
 function rebuildFromRows(untrusted: string, target: string): void {
   const check = new DatabaseSync(untrusted);
@@ -217,6 +219,7 @@ function rebuildFromRows(untrusted: string, target: string): void {
         db.exec(`INSERT INTO main.${name(table)} (${shared}) SELECT ${shared} FROM untrusted.${name(table)} ORDER BY rowid`);
       }
       for (const [table, sql] of SECRETS) if (tables.some((t) => t.name === table)) db.exec(sql);
+      if (tables.some((t) => t.name === 'settings')) db.prepare('DELETE FROM main.settings WHERE key = ?').run(HOME_NETWORKS_KEY);
       for (const t of triggers) db.exec(t.sql);
     });
     db.exec('DETACH untrusted; PRAGMA journal_mode = DELETE;');

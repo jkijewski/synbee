@@ -4,12 +4,12 @@
 
 Lets the owner build automations as simple WHEN / IF / THEN rules in the hub's own editor, made of cards and dropdowns rather than wired nodes, with a history that explains what each rule did and why.
 
-How this is built and why: [0010](../../../docs/decisions/0010-rules.md).
+How this is built and why: [0010](../../../docs/decisions/0010-rules.md), [0014](../../../docs/decisions/0014-history-energy-notifications.md), [0024](../../../docs/decisions/0024-sensor-groups-and-checks.md).
 
 ## Requirements
 
 ### Requirement: Rule structure
-An automation SHALL be a rule with a name, an enabled flag, one or more events (WHEN), an optional condition group (IF) and an ordered list of steps (THEN). Any one of its events SHALL start the rule.
+An automation SHALL be a rule with a name, an enabled flag, 1 to 10 events (WHEN), an optional condition group (IF) and an ordered list of 1 to 20 steps (THEN). Any one of its events SHALL start the rule.
 
 #### Scenario: Rule with two events
 - **GIVEN** a rule started by button 1 `single_click` or by 22:30 every day
@@ -42,7 +42,7 @@ A rule SHALL be able to start on a device event chosen from what the device supp
 - **THEN** the rule runs, and it doesn't run when the channel turns off
 
 ### Requirement: Time events
-A rule SHALL be able to start at a set time on chosen weekdays, or every N minutes, using the NAS's time zone.
+A rule SHALL be able to start at a set time on chosen weekdays, or every 1 to 1440 minutes, using the NAS's time zone.
 
 #### Scenario: Daily time
 - **GIVEN** a rule for 22:30 on weekdays
@@ -50,15 +50,19 @@ A rule SHALL be able to start at a set time on chosen weekdays, or every N minut
 - **THEN** the rule runs, and on Saturday at 22:30 it doesn't
 
 ### Requirement: Action events
-A rule SHALL be able to start when a chosen action runs, whether from the web interface or another rule.
+A rule SHALL be able to start when a chosen action runs, whether from the web interface, the app or another rule, also when one of the action's steps failed. An action whose "Only when" didn't hold SHALL NOT start it.
 
 #### Scenario: Action run from the web interface
 - **GIVEN** a rule started by the action "Good night"
 - **WHEN** the owner runs "Good night" on the Actions page
 - **THEN** the rule runs after the action's own steps
 
+#### Scenario: Action not run
+- **WHEN** someone taps "Good night" while its "Only when" doesn't hold
+- **THEN** the rule doesn't run
+
 ### Requirement: Rule events
-A step SHALL be able to send a named event, and a rule SHALL be able to start on a named event. A chain of rules started by sent events SHALL stop after a fixed number of hops, and the history SHALL record where it stopped.
+A step SHALL be able to send a named event, and a rule SHALL be able to start on a named event. A chain of rules started by sent events or by actions SHALL stop after 5 hops, and the history of the rule it stopped at SHALL say so.
 
 #### Scenario: Chained rules
 - **GIVEN** rule A sends "evening started" and rule B starts on "evening started"
@@ -68,10 +72,10 @@ A step SHALL be able to send a named event, and a rule SHALL be able to start on
 #### Scenario: Loop
 - **GIVEN** two rules that send events starting each other
 - **WHEN** one of them runs
-- **THEN** the chain stops at the hop limit, and both histories show it was stopped
+- **THEN** the chain stops after 5 hops, and the history of the rule that would have run next says it was stopped
 
 ### Requirement: Conditions
-The IF part SHALL hold zero or more conditions on device states, a time window, weekdays, dark or light, light groups, sensor groups or checks (see the [status and alerts spec](../status-and-alerts/spec.md)), combined with either "all of" or "any of", with no nesting. With no conditions, the rule always continues to its steps.
+The IF part SHALL hold up to 10 conditions on device states, a time window, weekdays, dark or light, light groups, sensor groups or checks (see the [status and alerts spec](../status-and-alerts/spec.md)), combined with either "all of" or "any of", with no nesting. With no conditions, the rule always continues to its steps.
 
 #### Scenario: Condition not met
 - **GIVEN** a rule with the condition "biurko robocze is off"
@@ -84,7 +88,7 @@ The IF part SHALL hold zero or more conditions on device states, a time window, 
 - **THEN** the steps run
 
 ### Requirement: Steps
-The THEN part SHALL be an ordered list of steps. A step SHALL set a device value, wait for a set time, run an action or send an event. Each step SHALL be able to have its own "only if" condition, and a step whose condition isn't met SHALL be skipped while later steps still run. A failed step SHALL stop the rest of the run.
+The THEN part SHALL be an ordered list of steps. A step SHALL set a device or a light group, start a timer, wait for up to 24 hours, run an action, send an event or send a notification. Each step SHALL be able to have its own "only if" condition, and a step whose condition isn't met SHALL be skipped while later steps still run. A failed step SHALL stop the rest of the run.
 
 #### Scenario: Step with its own condition
 - **GIVEN** step 2 "turn off salon regał, only if it is on"
@@ -94,6 +98,14 @@ The THEN part SHALL be an ordered list of steps. A step SHALL set a device value
 #### Scenario: Step fails
 - **WHEN** a device step fails
 - **THEN** later steps don't run, and the history names the failed step and the reason
+
+### Requirement: Stop after a step
+A step SHALL be able to end the rule: when it has run, no later step SHALL run. When its "only if" isn't met, the rule SHALL go on.
+
+#### Scenario: Off if on, else full
+- **GIVEN** step 1 "lights off, only if they are on, then stop" and step 2 "lights on at full brightness"
+- **WHEN** the rule runs while the lights are on
+- **THEN** they switch off, and the history shows step 2 as not run
 
 ### Requirement: Choices come from devices
 The editor SHALL build event, condition and step choices from each device's capabilities, so the owner picks a device, a property and a value rather than typing them.
@@ -119,7 +131,7 @@ The hub SHALL provide an "Automations" page listing rules, with an editor showin
 - **THEN** it is refused
 
 ### Requirement: Run history
-Each rule SHALL keep a history of its recent runs, showing the event that started it, the time, and whether it completed, was skipped, failed or was stopped, with the reason and per-step results.
+Each rule SHALL keep a history of its last 200 runs, showing the event that started it, the time, and whether it completed, was skipped, ignored, interrupted or stopped, or failed, with the reason and per-step results.
 
 #### Scenario: Owner checks why nothing happened
 - **WHEN** the owner opens a rule whose last run was skipped
@@ -140,6 +152,14 @@ If a rule's event happens while that rule is still running, for example during a
 - **WHEN** its button is pressed again during the wait
 - **THEN** no second run starts, and the history records the press as ignored
 
+### Requirement: Disabling a running rule
+Disabling or deleting a rule SHALL stop its run before the next step, and its timers SHALL NOT run while it is disabled.
+
+#### Scenario: Disabled during a wait
+- **GIVEN** a rule in its 5-minute wait step
+- **WHEN** the owner disables it
+- **THEN** the steps after the wait don't run, and the history records the run as stopped
+
 ### Requirement: Rules persist and run unattended
 Rules SHALL be stored in the hub's database, survive hub and NAS restarts, and run without anyone signed in. A wait in progress at a restart SHALL be abandoned and recorded as interrupted.
 
@@ -148,7 +168,7 @@ Rules SHALL be stored in the hub's database, survive hub and NAS restarts, and r
 - **THEN** existing rules run again without manual action
 
 ### Requirement: Durations
-A value or threshold event SHALL optionally require the device to stay so for 1 to 1,440 minutes before the rule starts, and a value condition SHALL optionally require the value to have held for at least that long. Waiting SHALL be cancelled when the state ends, SHALL survive a hub restart, and SHALL start the rule once per stay.
+A value or threshold event SHALL optionally require the device to stay so for 1 to 1,440 minutes before the rule starts, and a value condition SHALL optionally require the value to have held for at least that long. Waiting SHALL be cancelled when the state ends, SHALL survive a hub restart, and SHALL start the rule once per stay. Sensor groups and checks have their own rule in the [status and alerts spec](../status-and-alerts/spec.md).
 
 #### Scenario: Door left open
 - **GIVEN** the rule "front door becomes Open and stays so for 5 minutes → notify"
@@ -157,7 +177,7 @@ A value or threshold event SHALL optionally require the device to stay so for 1 
 - **AND** it doesn't run if the door closes within the 5 minutes
 
 ### Requirement: Notify step
-A rule step SHALL send a notification with a level (info, warning, alarm) and a text, with placeholders filled in when sent, to the hub's inbox and to Synology Chat when it is set up (see the [status and alerts spec](../status-and-alerts/spec.md)). The same notification within 10 minutes SHALL be counted as a repeat, and at most 60 new notifications an hour SHALL be kept, except alarms.
+A rule step SHALL send a notification with a level (info, warning, alarm) and a text of up to 200 characters, with placeholders filled in when sent, to the hub's inbox and to Synology Chat when it is set up (see the [status and alerts spec](../status-and-alerts/spec.md)). The same notification within 10 minutes SHALL be counted as a repeat, and at most 60 new notifications an hour SHALL be kept, except alarms.
 
 #### Scenario: Door left open
 - **GIVEN** a rule "front door open for 5 minutes: warning "{device} is open""
@@ -203,4 +223,3 @@ A condition SHALL be able to check a light group's status from its members' repo
 - **GIVEN** a group of the three channels of "biurko komputerowe"
 - **WHEN** only its first channel is on
 - **THEN** the group is partly on
-

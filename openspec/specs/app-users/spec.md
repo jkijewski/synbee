@@ -94,7 +94,7 @@ The owner SHALL be able to create a pairing code for one member. The hub SHALL s
 - **THEN** it is paired with "Away from home" on
 
 ### Requirement: No configuration from the app
-Nothing a member or a phone can do SHALL change members, permissions, devices, rooms, actions, rules or settings.
+Nothing a member or a phone can do SHALL change members, permissions, devices, rooms, actions, rules or settings. Besides running actions, a member the owner allowed can only pause and resume alerts.
 
 #### Scenario: Stolen phone token
 - **WHEN** someone uses a phone's token against the web interface's API

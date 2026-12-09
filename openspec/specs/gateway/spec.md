@@ -2,9 +2,9 @@
 
 ## Purpose
 
-One place in the hub for the Zigbee coordinator ("the gateway"): its state, network map, settings, backup and replacement.
+One place in the hub for the Zigbee coordinator ("the gateway"): its state, network map, settings, protection, backup and replacement, for one gateway or several.
 
-How this is built and why: [0007](../../../docs/decisions/0007-gateway-backup-and-replacement.md), [0009](../../../docs/decisions/0009-device-commands.md).
+How this is built and why: [0007](../../../docs/decisions/0007-gateway-backup-and-replacement.md), [0009](../../../docs/decisions/0009-device-commands.md), [0023](../../../docs/decisions/0023-device-sources.md), [0028](../../../docs/decisions/0028-device-networks-as-adapters.md), [0029](../../../docs/decisions/0029-nas-backups-include-the-zigbee-network.md).
 
 ## Requirements
 
@@ -42,7 +42,7 @@ The Gateway page SHALL offer adding devices, restarting the Zigbee connection, b
 - **THEN** Zigbee2MQTT is restarted with the current settings, and the hub keeps running
 
 ### Requirement: NAS backup passphrase
-The Gateway page SHALL let the owner set the passphrase for the Zigbee network backup in the shared folder, after entering the admin password, with at least 12 characters, saying that without the passphrase the file is useless and that it must be kept outside the NAS. It SHALL show when the file was last written and the last error. When writing has failed for more than two days, the hub SHALL send a warning notification, at most once a day.
+The Gateway page SHALL let the owner set the passphrase for the Zigbee network backup in the shared folder, after entering the admin password, with at least 12 characters, saying that without the passphrase the file is useless and that it must be kept outside the NAS. It SHALL show when the file was last written and the last error. A failed write SHALL be tried again every hour. When writing has failed for more than two days, the hub SHALL send a warning notification, at most once a day.
 
 #### Scenario: Passphrase set
 - **WHEN** the owner sets a passphrase
@@ -71,25 +71,67 @@ On request, the Gateway page SHALL draw the network from Zigbee2MQTT's network s
 - **THEN** the gateway, routers and end devices are shown with their links and link quality, and each device name links to its page
 
 ### Requirement: Gateway settings
-The owner SHALL be able to set the adapter type, after entering the admin password again, and hardware flow control. The Zigbee channel SHALL be under "Advanced" and SHALL change only after the owner confirms that devices may need pairing again. Saved settings SHALL apply when Zigbee2MQTT restarts.
+The owner SHALL be able to set the adapter type and hardware flow control; changing the adapter type SHALL need the admin password again. The Zigbee channel SHALL be under "Advanced" and SHALL change only after the owner confirms that devices may need pairing again. Saved settings SHALL apply when Zigbee2MQTT restarts.
 
 #### Scenario: Channel change without confirmation
 - **WHEN** the owner changes the channel without confirming
 - **THEN** the hub refuses and keeps the current channel
 
-### Requirement: Replace the gateway
-The Gateway page SHALL guide the replacement of a failed gateway: a backup, disconnecting the old one, the new address typed in or found on the network, confirmation with the admin password, and the result. Pausing Zigbee to swap a working gateway SHALL need the admin password too. Finding SHALL use mDNS announcements only and SHALL NOT connect to a coordinator. The page SHALL state that a network has exactly one gateway.
+### Requirement: Replacing a failed gateway
+The Gateway page SHALL guide the replacement of a failed gateway: a backup, disconnecting the old one for good, writing the network's address onto the new one, and its address typed in or found on the network. It SHALL go ahead only when the owner confirms that the old one is disconnected and the new one has the same chip family, and enters the admin password. The page SHALL state that a network has exactly one gateway.
+
+#### Scenario: Not confirmed
+- **WHEN** the owner enters a new address without confirming that the old gateway is disconnected for good
+- **THEN** the gateway in use stays as it is
 
 #### Scenario: Wrong admin password
 - **WHEN** a signed-in browser asks to pause Zigbee or use a new gateway without the right admin password
 - **THEN** the hub refuses and the gateway in use stays as it is
 
+### Requirement: Finding a gateway
+"Find on network" SHALL use mDNS announcements only and SHALL NOT connect to a coordinator.
+
 #### Scenario: Finding the new gateway
 - **WHEN** an SLZB-06M announces itself on the network and the owner presses "Find on network"
 - **THEN** it is listed with its address, and choosing it fills in the address
 
+### Requirement: Pausing Zigbee to swap a working gateway
+For a gateway that still works, the owner SHALL be able to pause its Zigbee network with the admin password, while it is connected, so that Zigbee2MQTT writes a fresh backup as it stops. The page SHALL then show whether that backup was written and the IEEE address to write onto the new gateway. The pause SHALL last, also across restarts, until the swap is finished or cancelled; cancelling SHALL start Zigbee2MQTT on the old gateway again.
+
+#### Scenario: Paused
+- **WHEN** the owner pauses Zigbee for the swap
+- **THEN** Zigbee2MQTT stops, the page ticks off the fresh backup, and shows the address to write onto the new gateway
+
+#### Scenario: Gateway not connected
+- **WHEN** the gateway in use isn't connected
+- **THEN** pausing is refused, pointing to the steps for a failed gateway
+
+#### Scenario: Cancelled
+- **GIVEN** a paused swap and the old gateway plugged in again
+- **WHEN** the owner cancels the swap
+- **THEN** Zigbee2MQTT starts on the old gateway and devices work as before
+
+### Requirement: Finishing a swap
+The hub SHALL start on the new gateway after the owner confirms that the old one is unplugged, that the new one has the same chip family and carries the network's address, and enters the admin password. It SHALL then compare the address the new gateway reports: the network's own SHALL end the swap with an info notification, and another SHALL pause Zigbee again with an alarm notification.
+
+#### Scenario: Address copied
+- **WHEN** the new gateway reports the network's address
+- **THEN** the swap is done, the bell says that the gateway was replaced, and devices work without pairing again
+
+#### Scenario: Address not copied
+- **WHEN** the new gateway reports another address
+- **THEN** Zigbee is paused again, and the page names both addresses and says what to write onto the new gateway
+
+### Requirement: A new gateway starts unprotected
+After a replacement, the hub SHALL forget the old gateway's saved web login and the hardening steps ticked for it.
+
+#### Scenario: Hardening after a swap
+- **GIVEN** a gateway whose hardening steps were all ticked
+- **WHEN** it is replaced
+- **THEN** the new gateway's checklist starts with nothing ticked, and SynBee has no login for it
+
 ### Requirement: The gateway's own protection
-The hub SHALL check, when it starts, every 30 minutes, when the gateway comes back and when the owner asks, whether the gateway's own web page (port 80 of its address) opens without a login, by anonymous read-only requests: its front page, and for an SMLIGHT gateway the data request its page makes, which a login guards even though the page shell always opens. It MUST NOT log in or change anything.
+The hub SHALL check, when it starts, every 30 minutes, when the gateway comes back and when the owner asks, whether the first gateway's own web page (port 80 of its address) opens without a login, by anonymous read-only requests: its front page, and for an SMLIGHT gateway the data request its page makes, which a login guards even though the page shell always opens. It MUST NOT log in or change anything.
 
 #### Scenario: Checking only reads
 - **WHEN** the owner presses "Check again" on the Gateway page
@@ -108,7 +150,7 @@ While the gateway's page opens without a login, the Gateway page and the attenti
 - **THEN** the Gateway page shows "asks for a login" and the warning leaves the attention list
 
 ### Requirement: Several gateways
-The hub SHALL support up to 9 gateways, each its own Zigbee network with its own coordinator, channel, Zigbee2MQTT and backup. On the Gateway page the owner SHALL be able to add, rename and remove gateways (the first can be replaced, not removed), set a new one's address, and manage each separately. A new gateway SHALL default to channel 20.
+The hub SHALL support up to 9 gateways, each its own Zigbee network with its own coordinator, channel, Zigbee2MQTT and backup. On the Gateway page the owner SHALL be able to add, rename and remove gateways (the first can be replaced, not removed), set a new one's address, and manage each separately. Names SHALL be unique and 1 to 40 characters. A new gateway SHALL default to channel 20. A removed gateway's data SHALL stay in the private folder.
 
 #### Scenario: A second gateway in the garage
 - **WHEN** the owner adds the gateway "Garaż", enters its address and pairs the garage light through it
@@ -137,7 +179,7 @@ Alarms about a lost gateway SHALL name it, and the header light SHALL be green o
 - **THEN** only the garage light accepts new devices, and the sensor that joins is on gateway "Garaż"
 
 ### Requirement: Harden gateway security
-The Gateway page SHALL offer, per gateway, a "Harden gateway security" checklist of the gateway's own protections, each with where to set it: a web login (checked by the hub itself), the socket's IP whitelist for the NAS, a recovery Wi-Fi password and its own MQTT and Home Assistant features off (required), and Wi-Fi and the web page off while SynBee is connected (optional).
+The Gateway page SHALL offer, per gateway, a "Harden gateway security" checklist of the gateway's own protections, each with where to set it: a web login (checked by the hub itself for the first gateway, and for any gateway whose login it has), the socket's IP whitelist for the NAS, a recovery Wi-Fi password and its own MQTT and Home Assistant features off (required), and Wi-Fi and the web page off while SynBee is connected (optional).
 
 #### Scenario: How many are left
 - **WHEN** the owner opens the Gateway page with a gateway whose web login is set and nothing else
@@ -165,4 +207,3 @@ Firmware the hub hasn't been tested with SHALL need the owner's confirmation bef
 #### Scenario: A wrong whitelist
 - **WHEN** SynBee can't reach the radio two minutes after the whitelist was set
 - **THEN** it switches the whitelist off again and the bell says so
-

@@ -4,7 +4,7 @@
 
 Defines how the hub is installed and managed as a real DSM package, so that it behaves like any other Synology app and never puts the owner's Zigbee data at risk during upgrade or removal.
 
-How this is built and why: [0001](../../../docs/decisions/0001-native-dsm-package.md), [0003](../../../docs/decisions/0003-supervisor-and-processes.md), [0006](../../../docs/decisions/0006-data-and-secrets.md), [0026](../../../docs/decisions/0026-package-source.md).
+How this is built and why: [0001](../../../docs/decisions/0001-native-dsm-package.md), [0003](../../../docs/decisions/0003-supervisor-and-processes.md), [0006](../../../docs/decisions/0006-data-and-secrets.md), [0026](../../../docs/decisions/0026-package-source.md), [0029](../../../docs/decisions/0029-nas-backups-include-the-zigbee-network.md).
 
 ## Requirements
 
@@ -24,7 +24,7 @@ The package SHALL run natively on DSM with all its runtime components included, 
 - **THEN** all services run normally
 
 ### Requirement: Declared platform support
-The package SHALL declare the DSM versions and architectures it supports, and only those it has been built and tested for.
+The package SHALL declare the DSM versions and architectures it supports, and only those it has been built and tested for. The oldest DSM it supports SHALL be 7.2 (7.2-64570).
 
 #### Scenario: Unsupported NAS
 - **WHEN** the NAS doesn't meet a declared requirement
@@ -41,6 +41,24 @@ Released packages SHALL be offered through SynBee's own Package Center package s
 #### Scenario: Download checked
 - **WHEN** the package Package Center downloads differs from the one the source describes
 - **THEN** Package Center doesn't install it
+
+### Requirement: Genuine and current Node.js
+The build SHALL bundle only a Node.js that matches the checksums published for its release, and SHALL stop when those checksums don't carry a valid signature of a Node.js releaser; without the tool to check it (`gpgv`), it SHALL warn. A release SHALL be refused when its Node.js isn't the newest of its release line.
+
+#### Scenario: Bad signature
+- **WHEN** the downloaded Node.js checksums don't carry a valid signature
+- **THEN** the build fails and no package is made
+
+#### Scenario: Outdated Node.js
+- **WHEN** a newer Node.js of the same release line is out
+- **THEN** the release script refuses to publish and names the newer version
+
+### Requirement: Source of GPL components
+The package SHALL include the complete source of every bundled package licensed only under the GPL, and the build SHALL fail when one is missing.
+
+#### Scenario: Missing source
+- **WHEN** a bundled GPL package is updated without its new source
+- **THEN** the build fails and names the package
 
 ### Requirement: One package per architecture
 The package SHALL be built as one SPK per architecture, `x86_64` for Intel and AMD models and `armv8` for 64-bit ARM models, each holding only its own binaries. An architecture's SPK SHALL NOT be given to others before it has been installed and run on a NAS of that architecture.
@@ -80,22 +98,33 @@ The install wizard SHALL ask for the data folder, the web interface port (defaul
 
 #### Scenario: Coordinator address left empty
 - **WHEN** the owner leaves the coordinator address empty
-- **THEN** the install continues and the hub's first-run wizard asks for it
+- **THEN** the install continues, and SynBee's Gateway page asks for it
+
+### Requirement: Disclaimer before installing
+The install wizard SHALL begin with the disclaimer and SHALL continue only after the owner ticks that they have read it and use SynBee at their own risk.
+
+#### Scenario: Not ticked
+- **WHEN** the owner doesn't tick the disclaimer
+- **THEN** the wizard doesn't go on to the next step
 
 ### Requirement: Admin password from the wizard
-The install wizard SHALL ask for the hub's admin password twice, at least 10 characters, and the upgrade wizard SHALL offer to set a new one the same way. The password SHALL reach the hub only through an owner-only file in the private folder, deleted once hashed, and SHALL NOT appear in any log. The web interface SHALL NOT let anyone set the first password on the NAS.
+The install wizard SHALL ask for the hub's admin password twice, at least 10 characters, and the upgrade wizard SHALL offer to set a new one the same way, which signs everyone out. The password SHALL reach the hub only through an owner-only file in the private folder, deleted once hashed, and SHALL NOT appear in any log. The web interface SHALL NOT let anyone set the first password on the NAS.
 
 #### Scenario: Fresh install
 - **WHEN** someone on the home network opens a freshly installed hub
 - **THEN** it asks for the password the DSM administrator chose in the wizard, and offers no way to set one
 
 ### Requirement: Ports registered with DSM
-The package SHALL register its web port, its phone app port and its internal message port with DSM, none of them to be forwarded, so that they appear in DSM's firewall settings.
+The package SHALL register its web port, its phone app port and its internal message port with DSM, so that they appear in DSM's firewall settings. Only the phone app port SHALL be offered for forwarding on a router, for using the app away from home; the web port and the internal message port SHALL be marked as not to be forwarded.
 
 #### Scenario: DSM firewall enabled
 - **GIVEN** the DSM firewall is enabled
 - **WHEN** the owner views its rules after installing
 - **THEN** the package's ports can be selected, and the setup guide says which to allow from where
+
+#### Scenario: DSM's router configuration
+- **WHEN** the owner adds port forwarding for built-in applications in DSM
+- **THEN** SynBee's phone app port is offered, and its other two ports are not
 
 ### Requirement: DSM menu entry
 The package SHALL add an icon to the DSM menu that opens the hub interface, visible to administrators only.
@@ -117,14 +146,14 @@ Starting and stopping the package in Package Center SHALL start and stop all of 
 - **THEN** all services return without manual action
 
 ### Requirement: Upgrades keep data
-Upgrading the package SHALL keep the hub data, the Zigbee network key and pairings.
+Upgrading the package SHALL keep the hub data, the Zigbee network keys and pairings.
 
 #### Scenario: Installing a newer package
 - **WHEN** a newer package version is installed over the old one
 - **THEN** settings, automations, actions and paired devices remain, with no re-pairing
 
 ### Requirement: Uninstall keeps data by default
-Uninstalling SHALL keep the data folder unless the owner makes a separate, explicit choice to delete it, after being told what would be lost.
+Uninstalling SHALL keep the data folder and the package's private data unless the owner chooses to delete them and also types DELETE, after being told what would be lost. The shared folder itself SHALL never be deleted.
 
 #### Scenario: Normal uninstall
 - **WHEN** the owner uninstalls with the default choices
@@ -132,11 +161,15 @@ Uninstalling SHALL keep the data folder unless the owner makes a separate, expli
 
 #### Scenario: Reinstall on kept data
 - **WHEN** the package is reinstalled using that data folder
-- **THEN** the hub resumes with its devices paired and no first-run wizard
+- **THEN** the hub resumes with its devices paired, and the admin password is the one entered in the install wizard
+
+#### Scenario: Deletion not confirmed
+- **WHEN** the owner chooses to delete data without typing DELETE
+- **THEN** the data is kept
 
 #### Scenario: Deleting data
-- **WHEN** the owner explicitly chooses to delete data
-- **THEN** the named package data folder and the package's private keys, Zigbee2MQTT data of every gateway, safety copies and logs are deleted, and nothing else, after a warning that the Zigbee network key is lost and every device must be re-paired
+- **WHEN** the owner chooses to delete data and types DELETE
+- **THEN** the `synbee` data folder and the package's private keys, hub database, Zigbee2MQTT data of every gateway, safety copies and logs are deleted, and nothing else
 
 ### Requirement: Crashed services recover
 A service that stops unexpectedly SHALL be restarted automatically, and Package Center SHALL show the package as unhealthy if it can't recover. The supervisor log SHALL record why it stopped: the error lines of its last output, or its last lines when there are none.
@@ -145,6 +178,13 @@ A service that stops unexpectedly SHALL be restarted automatically, and Package 
 - **WHEN** a service process stops unexpectedly
 - **THEN** it restarts without manual action, and the other services keep running
 - **AND** the supervisor log shows its exit code and the reason it printed, such as a refused connection to the gateway
+
+### Requirement: A failed start is explained
+When the package stops again right after it is started, it SHALL leave its last log lines as `start-error.log` in the data folder, without any line that may hold a key or a password, and SHALL delete the file once it starts.
+
+#### Scenario: Hub doesn't start
+- **WHEN** the owner starts the package and it fails at once
+- **THEN** `start-error.log` in the data folder shows why, and holds no key or password
 
 ### Requirement: No secrets or root in the package
 The package MUST NOT contain passwords, keys or tokens, and all its services SHALL run as its own unprivileged user.
@@ -171,6 +211,14 @@ The hub SHALL write a daily copy of its database into the shared data folder (`h
 - **WHEN** the owner puts a `hub-backup.db` from a backup in the data folder and installs SynBee with "Restore the database from hub-backup.db" and a new admin password
 - **THEN** the hub starts with that copy's devices, rooms, actions and rules, keeps the database it replaced in the private folder, and phones must be paired again
 
+#### Scenario: Upgrade without a new password
+- **WHEN** the owner ticks the database restore in the upgrade wizard and enters no new admin password
+- **THEN** the upgrade stops and asks for one, and nothing is changed
+
+#### Scenario: Unusable copy
+- **WHEN** `hub-backup.db` is damaged or comes from a newer SynBee
+- **THEN** nothing is restored and the hub keeps its current database
+
 ### Requirement: Restoring an untrusted copy
 The database copy in the share SHALL be treated as untrusted: only rows of known tables and columns SHALL be taken from it, into a database with the hub's own schema, and the password hash, sessions, pairing codes, phone tokens and extra home networks SHALL be cleared. The Status page SHALL show when and from which file the last restore was done. Of what restores replace, the newest 3 copies of each kind SHALL be kept.
 
@@ -179,7 +227,7 @@ The database copy in the share SHALL be treated as untrusted: only rows of known
 - **THEN** none of them is in the restored database
 
 ### Requirement: Zigbee network backup in the share
-Once the owner has set a backup passphrase, the hub SHALL write `network-backup.synbee` into the shared data folder after start and once a day, under a temporary name renamed into place. It SHALL hold each gateway's Zigbee2MQTT files and the gateway settings, never the TLS key, the MQTT password, the admin password or sessions. Without a passphrase no file SHALL be written.
+Once the owner has set a backup passphrase, the hub SHALL write `network-backup.synbee` into the shared data folder about 5 minutes after start and once a day, under a temporary name renamed into place. It SHALL hold each gateway's Zigbee2MQTT files and the gateway settings, also an address given only in the install wizard, and never the TLS key, the MQTT password, the admin password or sessions. Without a passphrase no file SHALL be written.
 
 #### Scenario: Daily file
 - **GIVEN** a backup passphrase is set
@@ -209,9 +257,15 @@ The install and upgrade wizards SHALL offer "Restore the Zigbee network from net
 - **THEN** nothing is restored, the passphrase file is deleted, and the Gateway page says the restore failed
 
 ### Requirement: Safety copies around upgrades
-Before migrating a database that has data, the hub SHALL copy it next to itself in the private folder (`hub.db.before-v<version>-<time>`), and the package SHALL copy each gateway's Zigbee2MQTT data into the private folder before every upgrade; the last 3 copies of each SHALL be kept. Migrations SHALL run in order, each all or nothing, and be logged. The Status page SHALL show the database version, the recent upgrades, the copies (downloadable without secrets) and how to go back.
+Before migrating a database that has data, the hub SHALL copy it next to itself in the private folder (`hub.db.before-v<version>-<time>`), and the package SHALL copy each gateway's Zigbee2MQTT data into the private folder before every upgrade; the last 3 copies of each SHALL be kept. When a gateway's data can't be copied, the upgrade SHALL stop.
+
+#### Scenario: No room for the copy
+- **WHEN** a gateway's Zigbee2MQTT data can't be copied before an upgrade
+- **THEN** the upgrade stops, says so, and nothing is changed
+
+### Requirement: Database upgrades can be undone
+Migrations SHALL run in order, each all or nothing, and be logged. The Status page SHALL show the database version, the recent upgrades, the copies (downloadable without secrets) and how to go back.
 
 #### Scenario: A wrong upgrade
 - **WHEN** an upgrade leaves the hub misbehaving
 - **THEN** the owner can download `hub.db.before-v17-…` from the Status page, put it in the data folder as `hub-backup.db`, and install the previous package with "Restore the database from hub-backup.db", with every device, room, action and rule as before the upgrade
-

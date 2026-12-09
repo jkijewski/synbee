@@ -4,7 +4,7 @@
 
 Keeps device support current in a deliberate, reversible way: a pinned Zigbee2MQTT that changes only with a package version, coordinator backups, restore and replacement, and a documented way back.
 
-How this is built and why: [0016](../../../docs/decisions/0016-zigbee2mqtt-updates.md), [0007](../../../docs/decisions/0007-gateway-backup-and-replacement.md).
+How this is built and why: [0016](../../../docs/decisions/0016-zigbee2mqtt-updates.md), [0007](../../../docs/decisions/0007-gateway-backup-and-replacement.md), [0029](../../../docs/decisions/0029-nas-backups-include-the-zigbee-network.md).
 
 ## Requirements
 
@@ -16,15 +16,23 @@ The package SHALL pin an explicit Zigbee2MQTT version, and it MUST NOT follow a 
 - **THEN** the same Zigbee2MQTT version runs as before
 
 ### Requirement: Coordinator backup is visible
-The hub SHALL show on its status page whether a coordinator backup exists and when it was last written, and SHALL warn when it is missing or older than a set age. The hub MUST NOT display the backup's contents, because it holds the Zigbee network key, and SHALL remind the owner to keep a downloaded copy off the NAS, since the backup is kept outside the shared folder and DSM's backups of that folder don't include it.
+The hub SHALL show, for each gateway, whether a coordinator backup exists and when it was last written, and SHALL warn when it is missing or older than 3 days. The hub MUST NOT display the backup's contents, because it holds the Zigbee network key.
 
 #### Scenario: Backup is current
-- **WHEN** the owner opens the status page and Zigbee2MQTT has written a coordinator backup recently
-- **THEN** the page shows that a backup exists and its date, with no warning
+- **WHEN** the owner opens the Gateway page and Zigbee2MQTT has written a coordinator backup today
+- **THEN** the page shows that a backup exists and its date, with no warning about its age
 
 #### Scenario: Backup is missing or stale
-- **WHEN** there is no coordinator backup, or it is older than the set age
-- **THEN** the status page shows a warning explaining that a replacement coordinator would need every device paired again
+- **WHEN** there is no coordinator backup, or it is older than 3 days
+- **THEN** a warning says so
+
+### Requirement: A copy off the NAS
+The hub SHALL remind the owner to download the coordinator backup and keep it off the NAS, until one is downloaded and again when the last download is more than 30 days old. Until a backup passphrase is set, it SHALL also say that the Synology backup doesn't include the Zigbee network (see the [package spec](../dsm-package/spec.md)).
+
+#### Scenario: Never downloaded
+- **GIVEN** a coordinator backup that was never downloaded
+- **WHEN** the owner opens the Gateway page
+- **THEN** it reminds them to download the backup and keep it somewhere safe
 
 ### Requirement: Coordinator backup download
 The admin SHALL be able to download the coordinator backup together with Zigbee2MQTT's device database from the internal listener, as one archive encrypted with a passphrase the admin chooses at download and the hub doesn't store. The admin MUST re-enter the admin password first, and the hub SHALL warn that the archive contains the network key and is useless without the passphrase. The download MUST be refused from outside the home network, without an admin session and with a wrong password.
@@ -38,7 +46,7 @@ The admin SHALL be able to download the coordinator backup together with Zigbee2
 - **THEN** the request is refused and no backup data is sent
 
 ### Requirement: Restore from a downloaded backup
-The replace step, and the first-run setup of a fresh install, SHALL accept a downloaded backup archive with its passphrase and restore the network from it. Of Zigbee2MQTT's configuration, this and the NAS backup's restore SHALL take only the network key, PAN ID, extended PAN ID, channel, devices, groups and the format's version.
+The Gateway page SHALL restore a gateway's network from a downloaded backup archive, with its passphrase and the admin password, also on a fresh install once the gateway's address is set. The data it replaces SHALL be kept in the private folder. Of Zigbee2MQTT's configuration, this and the NAS backup's restore SHALL take only the network key, PAN ID, extended PAN ID, channel, devices, groups and the format's version.
 
 #### Scenario: Configuration with more in it
 - **WHEN** the archive's configuration names an external converter or another MQTT server
@@ -46,7 +54,7 @@ The replace step, and the first-run setup of a fresh install, SHALL accept a dow
 
 #### Scenario: NAS replaced
 - **GIVEN** a fresh install on a new NAS, and a downloaded backup with its passphrase
-- **WHEN** the admin uploads the archive and enters the passphrase during setup
+- **WHEN** the admin sets the gateway's address on the Gateway page, uploads the archive and enters the passphrase and the admin password
 - **THEN** Zigbee2MQTT starts with the restored network, and devices work without re-pairing
 
 #### Scenario: Wrong passphrase
@@ -54,23 +62,20 @@ The replace step, and the first-run setup of a fresh install, SHALL accept a dow
 - **THEN** nothing is restored, and the hub says the passphrase is wrong
 
 ### Requirement: Coordinator can be replaced without re-pairing
-Replacing a failed coordinator with another of the same chip family SHALL be possible from the coordinator backup alone, with no device needing to be paired again. The hub SHALL offer a guided replace step on the internal listener, for the admin only, which warns that the old unit must stay disconnected for good and that the new unit must be the same chip family, takes the new unit's address, updates Zigbee2MQTT's settings and restarts it.
+Replacing a coordinator with another of the same chip family SHALL be possible from the coordinator backup, with no device paired again, once the owner has written the network's IEEE address onto the new unit in its own web page. Before the new unit takes over, the hub SHALL raise the network frame counter in the backup by 100,000, so that devices accept its messages, and keep the file as it was. The steps are in the [gateway spec](../gateway/spec.md).
 
-#### Scenario: Swapping a failed coordinator
-- **WHEN** the owner disconnects the old coordinator for good, connects a new one of the same model at the same address and restarts the package
+#### Scenario: Replacing a failed coordinator
+- **GIVEN** a failed coordinator, disconnected for good, and a new one of the same chip family that carries the network's address
+- **WHEN** the owner enters the new one's address on the Gateway page and confirms
 - **THEN** Zigbee2MQTT restores the network from the backup, and paired devices, including battery devices once they wake, work without re-pairing
 
-#### Scenario: Guided replacement
-- **WHEN** the admin runs the replace step and enters the new unit's address
-- **THEN** the hub shows the warnings first, then confirms whether the network was restored from the backup and whether the old IEEE address was copied
+#### Scenario: Address not copied
+- **WHEN** a failed coordinator was replaced by one with another IEEE address
+- **THEN** the Gateway page says that it differs from the backup's and that devices may need their reporting set up again
 
 #### Scenario: Device reporting after replacement
 - **WHEN** a device stops reporting state after the replacement
 - **THEN** the hub offers to configure its reporting again, without pairing it again
-
-#### Scenario: No usable backup
-- **WHEN** the replace step finds no coordinator backup
-- **THEN** it stops and explains that every device would have to be paired again
 
 ### Requirement: Documented rollback
 Rollback SHALL consist of returning to the previous package version and restoring the copies taken before the upgrade: the database copy and the Zigbee2MQTT data copy, or a downloaded coordinator backup.

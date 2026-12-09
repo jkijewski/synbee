@@ -9,7 +9,7 @@ How this is built and why: [0011](../../../docs/decisions/0011-actions.md).
 ## Requirements
 
 ### Requirement: Action definition
-An action SHALL have a name, an icon, a description, a display order, ordered steps and, optionally, conditions ("Only when") that must hold when it runs.
+An action SHALL have a name of 1 to 60 characters, an icon, a description, a display order, 1 to 20 ordered steps and, optionally, up to 10 conditions ("Only when") that must hold when it runs.
 
 #### Scenario: Creating an action
 - **WHEN** the owner creates "Biurko ch1 ON" with one step turning on channel 1

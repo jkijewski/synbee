@@ -50,6 +50,14 @@ Automations SHALL be able to start when a sensor group becomes none, some or all
 - **WHEN** the balcony door opens and stays open for 5 minutes
 - **THEN** the notification "Doors & windows: 1 of 3 open: Balcony for 5 min" is sent, and nothing is sent if it closes sooner
 
+### Requirement: Waits for sensor groups and checks end at a restart
+A "stays so for" wait on a sensor group or a check SHALL NOT continue across a hub restart. A sensor group's wait SHALL start again from zero when its sensors report after the restart.
+
+#### Scenario: Restart while a window is open
+- **GIVEN** an automation for "Windows" becoming "some open" for 30 minutes, and one of two windows open for 10
+- **WHEN** the hub restarts, both sensors report and the window stays open
+- **THEN** the automation starts 30 minutes after those reports, not 20
+
 ### Requirement: Status tiles
 The app SHALL show read-only status tiles in each room, before its actions: devices the owner chose (showing their summary or one reading), sensor groups and checks that show as tiles, each with its state in words, a level for its colour, and an explanation shown when tapped. A tile with no room SHALL show under "Other". A tile's explanation SHALL leave out devices in rooms the member can't see.
 

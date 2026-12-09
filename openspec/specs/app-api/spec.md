@@ -179,8 +179,8 @@ Each action SHALL carry a status line: what the owner chose for its tile, or by 
 - **WHEN** a member long-presses the "Bedroom" tab
 - **THEN** the app shows the room's lights, switches and sensors with their states
 
-### Requirement: Read-only except actions
-Running an action SHALL be the only change the app API makes. It SHALL NOT switch single devices or change any configuration. Devices, rooms and actions a member may not see SHALL answer as if they didn't exist.
+### Requirement: Read-only except actions and the alert pause
+Running an action, and pausing or resuming alerts for members allowed to, SHALL be the only changes a paired phone can make. The app API SHALL NOT switch single devices or change any configuration. Devices, rooms and actions a member may not see SHALL answer as if they didn't exist.
 
 #### Scenario: No way to switch a device
 - **WHEN** a paired phone sends a command for a single device to the app port

@@ -4,26 +4,26 @@
 
 Keeps the hub's record of Zigbee devices: joining, names, rooms, capabilities, controls and readings.
 
-How this is built and why: [0002](../../../docs/decisions/0002-zigbee2mqtt-and-network-coordinator.md), [0008](../../../docs/decisions/0008-device-capabilities-and-features.md), [0009](../../../docs/decisions/0009-device-commands.md), [0012](../../../docs/decisions/0012-rooms.md), [0014](../../../docs/decisions/0014-history-energy-notifications.md).
+How this is built and why: [0002](../../../docs/decisions/0002-zigbee2mqtt-and-network-coordinator.md), [0008](../../../docs/decisions/0008-device-capabilities-and-features.md), [0009](../../../docs/decisions/0009-device-commands.md), [0012](../../../docs/decisions/0012-rooms.md), [0014](../../../docs/decisions/0014-history-energy-notifications.md), [0027](../../../docs/decisions/0027-end-device-group-members.md), [0028](../../../docs/decisions/0028-device-networks-as-adapters.md).
 
 ## Requirements
 
 ### Requirement: First use
-The admin password SHALL be set in the web interface on first use. The coordinator address SHALL come from the install wizard or be set later on the Gateway page, typed in or found on the network.
+The owner SHALL sign in with the admin password chosen in the install wizard (see the [package spec](../dsm-package/spec.md)). The coordinator address SHALL come from the install wizard or be set later on the Gateway page, typed in or found on the network.
 
 #### Scenario: No coordinator address at install
 - **WHEN** the owner leaves the coordinator address empty in the install wizard
 - **THEN** SynBee starts without Zigbee2MQTT, and the Gateway page asks for the address
 
 ### Requirement: Zigbee network key stays private
-The Zigbee network key SHALL be generated for the new network at first run and kept only in the package's private folder. It MUST NOT be shown in the hub UI, written to logs, or stored in the shared folder or the repository.
+Each gateway's network SHALL have its own Zigbee network key, generated when the network is first made and kept in the package's private folder. It MUST NOT be shown in the hub UI, written to logs or stored in the repository, and SHALL leave the private folder only inside a backup encrypted with the owner's passphrase: a downloaded one, or `network-backup.synbee` in the shared folder.
 
 #### Scenario: Looking for the key
 - **WHEN** the shared folder, the hub UI, the logs and the repository are searched for the network key after setup and pairing
-- **THEN** it isn't found
+- **THEN** it isn't found, and `network-backup.synbee` can't be read without the passphrase
 
 ### Requirement: Joining only on request
-The hub SHALL only allow device joining when the owner explicitly starts it, and only for a limited time.
+The hub SHALL only allow device joining when the owner explicitly starts it, and only for a limited time, at most 30 minutes.
 
 #### Scenario: Pairing window expires
 - **WHEN** the owner opens a pairing window and the time limit passes
@@ -38,7 +38,7 @@ A device that joins SHALL appear in the hub, and the owner SHALL be able to name
 - **THEN** it appears as a new device, ready to be named and assigned a room
 
 ### Requirement: Controls from device data
-The hub SHALL build a device's controls, settings screen and action step options from the capabilities and options reported for it, with no per-device hub code.
+The hub SHALL build a device's controls, settings screen and action step options from the capabilities and options reported for it, with no per-device code in the hub's pages, actions and rules.
 
 #### Scenario: Recognised device of a new type
 - **WHEN** a recognised device with capabilities the hub hasn't seen before joins
@@ -47,6 +47,14 @@ The hub SHALL build a device's controls, settings screen and action step options
 #### Scenario: Device settings
 - **WHEN** the owner opens the settings of a device that reports options such as power-on behaviour or switch type
 - **THEN** those settings appear and can be changed
+
+### Requirement: Model quirks in device drivers
+What a single device model does differently from its reported capabilities SHALL be handled by a device driver for that model, inside the adapter of its device network. The rest of the hub SHALL reach devices only through the adapter's common interface, so that rules, actions, groups and pages don't depend on Zigbee2MQTT or on a model.
+
+#### Scenario: A light that needs special handling
+- **GIVEN** a light model whose commands need special handling, described by its driver
+- **WHEN** an action, a rule or the device page sets it
+- **THEN** each of them sends the same command, and the driver adapts it for the light
 
 ### Requirement: Unrecognised devices are visible
 The hub SHALL show when a device has joined but is not recognised or was not fully identified.
@@ -147,11 +155,22 @@ Next to "Move to room…", each device's menu and the selection of several devic
 - **THEN** "salon" becomes its main room
 
 ### Requirement: Room colours
-Each room SHALL have a soft colour, used as a tint and an edge on its sections and cards and on its chips, readable in light and dark mode. A room without a chosen colour SHALL get one picked automatically to differ in hue from the other rooms' colours. A room's automatic colour SHALL be picked once and kept by the hub, so reordering, adding or deleting rooms, or choosing another room's colour, never changes it. The owner SHALL be able to choose a palette colour or an own colour, and to go back to automatic.
+Each room SHALL have a soft colour, used as a tint and an edge on its sections and cards and on its chips, readable in light and dark mode. The owner SHALL be able to choose a palette colour or an own colour, and to go back to automatic.
+
+#### Scenario: Own colour
+- **WHEN** the owner chooses a green for "gabinet"
+- **THEN** its sections, cards and chips are tinted green, in the web interface and in the app
+
+### Requirement: Automatic room colours
+A room without a chosen colour SHALL get one picked automatically to differ in hue from the other rooms' colours. It SHALL be picked once and kept by the hub, so that reordering, adding or deleting rooms, or choosing another room's colour, never changes it.
 
 #### Scenario: Two rooms
 - **GIVEN** the rooms "gabinet" and "salon" without chosen colours
 - **THEN** their sections have clearly different tints
+
+#### Scenario: Rooms reordered
+- **WHEN** the owner moves "salon" before "gabinet" and adds the room "kuchnia"
+- **THEN** "salon" and "gabinet" keep their colours
 
 ### Requirement: Room photos
 The owner SHALL be able to add, replace and remove a photo for each room. The photo SHALL be scaled before it is stored, to a square thumbnail and a phone-sized picture, with its rotation applied and all metadata, including location, removed; the original SHALL NOT be kept. The thumbnail SHALL be shown next to the room's name, and the larger picture SHALL open from it. Photos SHALL be served only to signed-in users.
@@ -159,7 +178,6 @@ The owner SHALL be able to add, replace and remove a photo for each room. The ph
 #### Scenario: Photo from a phone
 - **WHEN** the owner adds a 12 MB phone photo taken upright with location data
 - **THEN** the hub stores a 192 px square thumbnail and a picture of at most 1080 px, both upright and without location data
-
 
 ### Requirement: Device features
 Each device property SHALL be handled by a feature module chosen from Zigbee2MQTT's exposes, which decides how it is shown, controlled, edited in actions and rules, compared, validated, confirmed and imported from Tuya. A property no module claims SHALL be handled by a generic module for its type and SHALL NOT be an error. Adding a feature kind SHALL need only a new module, a registry entry and a test.
@@ -233,7 +251,7 @@ Renaming a group SHALL keep its id, so the actions, automations, conditions, roo
 ### Requirement: Group commands
 A group command SHALL be one Zigbee group message, except when a member is a Tuya datapoint device (`TS0601`): then each member SHALL get its own part of the command and confirm it, and the error SHALL name the members that didn't.
 
-#### Scenario: Colour on the bedroom group
+#### Scenario: Colour on a group of LED controllers
 - **GIVEN** "Living room lights" with three WZ5 LED controllers
 - **WHEN** the owner chooses blue for the group
 - **THEN** all three turn blue, each confirmed
@@ -252,7 +270,7 @@ A member that is a Zigbee end device, which never hears a group message, SHALL a
 - **THEN** one group message goes out, and only the H1 gets a message of its own
 
 ### Requirement: Light group members
-A light group's members SHALL be lights, on/off switches and plugs, and single on/off channels of multi-channel switches. A channel SHALL be a member by its Zigbee endpoint, found from Zigbee2MQTT's endpoint names, and a channel without an endpoint of its own SHALL NOT be offered. A channel SHALL be shown as "<device> · <channel>", with the owner's channel label, else Zigbee2MQTT's channel name. Members SHALL be added, removed and matched by device and endpoint.
+A light group's members SHALL be lights, on/off switches and plugs, and single on/off channels of multi-channel switches. A channel SHALL be a member by its Zigbee endpoint, found from Zigbee2MQTT's endpoint names, and a channel without an endpoint of its own SHALL NOT be offered. A channel SHALL be shown as "<device> · <channel>", with the owner's channel label, else Zigbee2MQTT's channel name. Members SHALL be added, removed and matched by device and endpoint, up to 50 in a group.
 
 #### Scenario: Group of a switch's channels
 - **GIVEN** the 3-channel switch "biurko komputerowe" with channels labelled spot, LED and regał

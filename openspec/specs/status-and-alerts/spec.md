@@ -50,13 +50,18 @@ Automations SHALL be able to start when a sensor group becomes none, some or all
 - **WHEN** the balcony door opens and stays open for 5 minutes
 - **THEN** the notification "Doors & windows: 1 of 3 open: Balcony for 5 min" is sent, and nothing is sent if it closes sooner
 
-### Requirement: Waits for sensor groups and checks end at a restart
-A "stays so for" wait on a sensor group or a check SHALL NOT continue across a hub restart. A sensor group's wait SHALL start again from zero when its sensors report after the restart.
+### Requirement: Sensor groups and checks across a restart
+A sensor group or check SHALL start an automation only for a change seen while the hub runs: the state found after a restart SHALL NOT start one. A "stays so for" wait under way SHALL continue across a restart, and SHALL NOT run if its state has ended when it is due. A wait that has run SHALL NOT run again until its state ends and comes back.
 
-#### Scenario: Restart while a window is open
-- **GIVEN** an automation for "Windows" becoming "some open" for 30 minutes, and one of two windows open for 10
-- **WHEN** the hub restarts, both sensors report and the window stays open
-- **THEN** the automation starts 30 minutes after those reports, not 20
+#### Scenario: Restart with a window open
+- **GIVEN** an automation for "Windows" becoming "some open", and a window that is open
+- **WHEN** the hub restarts
+- **THEN** the automation doesn't run, and it runs when the windows are closed and one is opened again
+
+#### Scenario: Restart during a wait
+- **GIVEN** an automation for "Windows" becoming "some open" for 30 minutes, and a window open for 10
+- **WHEN** the hub restarts and the window stays open
+- **THEN** the automation runs 20 minutes later, once
 
 ### Requirement: Status tiles
 The app SHALL show read-only status tiles in each room, before its actions: devices the owner chose (showing their summary or one reading), sensor groups and checks that show as tiles, each with its state in words, a level for its colour, and an explanation shown when tapped. A tile with no room SHALL show under "Other". A tile's explanation SHALL leave out devices in rooms the member can't see.

@@ -10,6 +10,8 @@ import type { Rule, Rules, Trigger } from './rules.js';
 
 type StateTrigger = Extract<Trigger, { type: 'state' }>;
 const SPENT = 0;
+/** Slots of sensor group and check waits, which the rule engine keeps in the same table: "w" and the event's index. */
+export const HOLD_SLOT = 'w';
 
 export interface DurationDeps {
   rules: Rules;
@@ -31,6 +33,8 @@ export class DurationTimers {
   start(): void {
     const rows = this.db.prepare('SELECT rule_id, slot, due_at FROM duration_timers').all() as Array<{ rule_id: number; slot: string; due_at: number }>;
     for (const r of rows) {
+      // Waits of sensor group and check events ("w<n>") are the rule engine's own.
+      if (r.slot.startsWith(HOLD_SLOT)) continue;
       const found = this.find(r.rule_id, r.slot);
       if (!found) this.delete(r.rule_id, r.slot);
       else if (r.due_at !== SPENT) this.schedule(r.rule_id, r.slot, r.due_at);
@@ -62,6 +66,29 @@ export class DurationTimers {
         this.schedule(rule.id, slot, due);
       });
     }
+  }
+
+  /** Stores the wait of a sensor group or check event (the rule engine times it), so it continues after a restart. */
+  saveHold(ruleId: number, index: number, due: number): void {
+    this.db.prepare('INSERT OR REPLACE INTO duration_timers (rule_id, slot, due_at, trigger_text) VALUES (?, ?, ?, ?)').run(ruleId, `${HOLD_SLOT}${index}`, due, '');
+  }
+
+  /** Marks a sensor group or check wait as run, until its state ends. */
+  spendHold(ruleId: number, index: number): void {
+    this.db.prepare('UPDATE duration_timers SET due_at = ? WHERE rule_id = ? AND slot = ?').run(SPENT, ruleId, `${HOLD_SLOT}${index}`);
+  }
+
+  deleteHold(ruleId: number, index: number): void {
+    this.delete(ruleId, `${HOLD_SLOT}${index}`);
+  }
+
+  /** Stored sensor group and check waits; `dueAt` null for one that has run. */
+  holds(): Array<{ ruleId: number; index: number; dueAt: number | null }> {
+    return (this.db.prepare('SELECT rule_id, slot, due_at FROM duration_timers WHERE slot LIKE ?').all(`${HOLD_SLOT}%`) as Array<{ rule_id: number; slot: string; due_at: number }>).map((r) => ({
+      ruleId: r.rule_id,
+      index: Number(r.slot.slice(HOLD_SLOT.length)),
+      dueAt: r.due_at === SPENT ? null : r.due_at,
+    }));
   }
 
   /** Timers waiting now, for the rule page. */

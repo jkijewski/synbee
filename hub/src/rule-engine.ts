@@ -49,7 +49,11 @@ export class RuleEngine {
   private readonly db: Db;
   /** The last value of each sensor group ("s<id>") and check ("c<id>") an automation starts on, to see it change. */
   private readonly watched = new Map<string, unknown>();
-  /** "For N minutes" waits of sensor group and check events, by rule and event. */
+  /**
+   * "For N minutes" waits of sensor group and check events, by rule and event. They are also stored (rule-durations.ts,
+   * slot "w<n>"), so a wait in progress continues after a restart; a wait that has run stays as "spent" until the state
+   * ends, so it doesn't run again after a restart.
+   */
   private readonly holdTimers = new Map<string, NodeJS.Timeout>();
 
   constructor(
@@ -109,11 +113,13 @@ export class RuleEngine {
       this.unsubscribe.push(() => zigbee.off('button', onButton), () => zigbee.off('state', onState));
     }
     if (zigbee) {
-      const onWatched = () => this.checkWatched();
+      // A device's first report after a start (nothing known before it) is its last state replayed, not a change.
+      const onWatched = (e: DeviceEvents['state']) => this.checkWatched(false, Object.keys(e.previous).length === 0);
       zigbee.on('state', onWatched);
       this.unsubscribe.push(() => zigbee.off('state', onWatched));
     }
     this.checkWatched(true);
+    this.restoreHolds();
     if (actions) {
       const onRan = (e: { action: Action; result: RunResult; hops?: number }) => this.onActionRan(e);
       actions.on('ran', onRan);
@@ -414,41 +420,91 @@ export class RuleEngine {
     return { value, text: side.text, level: side.level, why, check };
   }
 
-  /** Sees sensor groups and checks that automations start on change, and fires those automations (with "for N minutes"). */
-  private checkWatched(initial = false): void {
+  /**
+   * Sees sensor groups and checks that automations start on change, and fires those automations (with "for N minutes").
+   * Only a change seen while the hub runs starts one: the first value after a start, after a rule was added or while
+   * nothing was known, and a value from a replayed report, are only recorded, so a restart never runs an automation by
+   * itself. Waits already under way go on (restoreHolds), and end when a change ends the state they wait on.
+   */
+  private checkWatched(initial = false, replay = false): void {
     if (this.stopped && !initial) return;
     const rules = this.rules.enabled();
     const keys = new Set<string>();
     for (const r of rules) for (const w of r.when) if (w.type === 'sensors') keys.add(`s${w.group}`);
     else if (w.type === 'check') keys.add(`c${w.check}`);
     for (const key of keys) {
-      const id = Number(key.slice(1));
-      const now = key[0] === 's' ? (this.deps.sensorGroups?.value(id) ?? null) : (this.evaluateCheck(id)?.value ?? null);
+      const now = this.watchedValue(key);
       const before = this.watched.get(key);
       this.watched.set(key, now);
-      if (initial || before === undefined || before === now || now === null) continue;
+      if (now === null || before === now) continue;
+      const seen = !initial && !replay && before !== undefined && before !== null;
       for (const rule of rules) {
         rule.when.forEach((w, i) => {
           const matches = (w.type === 'sensors' && key === `s${w.group}`) || (w.type === 'check' && key === `c${w.check}`);
           if (!matches) return;
-          const slot = `${rule.id}:${i}`;
-          const pending = this.holdTimers.get(slot);
-          if (pending) (clearTimeout(pending), this.holdTimers.delete(slot));
-          if ((w as { becomes: unknown }).becomes !== now) return;
+          const becomes = (w as { becomes: unknown }).becomes;
           const minutes = (w as { forMinutes?: number }).forMinutes;
+          // Values found at a start can be partial (a check over several devices), so only a seen change ends a wait;
+          // a wait whose state ended while the hub was off doesn't run, as its state is checked again when it is due.
+          if (!seen) return;
+          this.endHold(rule.id, i);
+          if (becomes !== now) return;
           if (!minutes) {
             void this.fire(rule, this.describeTrigger(w), 0, { cause: w });
             return;
           }
-          const t = setTimeout(() => {
-            this.holdTimers.delete(slot);
-            const still = key[0] === 's' ? this.deps.sensorGroups?.value(id) : this.evaluateCheck(id)?.value;
-            if (still === now) void this.fire(rule, this.describeTrigger(w), 0, { cause: w });
-          }, minutes * 60_000);
-          t.unref?.();
-          this.holdTimers.set(slot, t);
+          const due = this.now().getTime() + minutes * 60_000;
+          this.durations.saveHold(rule.id, i, due);
+          this.scheduleHold(rule.id, i, key, now, due);
         });
       }
+    }
+  }
+
+  /** A sensor group's value ("s<id>") or a check's ("c<id>"), or null when unknown. */
+  private watchedValue(key: string): unknown {
+    const id = Number(key.slice(1));
+    return key[0] === 's' ? (this.deps.sensorGroups?.value(id) ?? null) : (this.evaluateCheck(id)?.value ?? null);
+  }
+
+  private scheduleHold(ruleId: number, index: number, key: string, value: unknown, due: number): void {
+    const slot = `${ruleId}:${index}`;
+    const pending = this.holdTimers.get(slot);
+    if (pending) clearTimeout(pending);
+    const t = setTimeout(() => {
+      this.holdTimers.delete(slot);
+      const rule = this.rules.get(ruleId);
+      const w = rule?.when[index];
+      if (!rule?.enabled || !w || this.watchedValue(key) !== value) return this.endHold(ruleId, index);
+      // Spent: kept until the state ends, so a restart doesn't start the wait again.
+      this.durations.spendHold(ruleId, index);
+      void this.fire(rule, this.describeTrigger(w), 0, { cause: w });
+    }, Math.max(0, due - this.now().getTime()));
+    t.unref?.();
+    this.holdTimers.set(slot, t);
+  }
+
+  private endHold(ruleId: number, index: number): void {
+    const slot = `${ruleId}:${index}`;
+    const pending = this.holdTimers.get(slot);
+    if (pending) (clearTimeout(pending), this.holdTimers.delete(slot));
+    this.durations.deleteHold(ruleId, index);
+  }
+
+  /** Waits stored before a restart: those of enabled rules whose event is unchanged go on; the rest are dropped. */
+  private restoreHolds(): void {
+    for (const row of this.durations.holds()) {
+      const index = row.index;
+      const rule = this.rules.get(row.ruleId);
+      const w = rule?.when[index];
+      const ok = rule?.enabled && (w?.type === 'sensors' || w?.type === 'check') && w.forMinutes;
+      if (!ok) {
+        this.durations.deleteHold(row.ruleId, index);
+        continue;
+      }
+      if (row.dueAt === null) continue;
+      const key = w.type === 'sensors' ? `s${w.group}` : `c${w.check}`;
+      this.scheduleHold(row.ruleId, index, key, w.becomes, row.dueAt);
     }
   }
 

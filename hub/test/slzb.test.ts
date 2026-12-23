@@ -83,3 +83,52 @@ describe('SLZB settings', () => {
     expect(slzb.saves[0]).toMatchObject({ pageId: '24', mqttEn: 'off', mqttBase: 'zhub' });
   });
 });
+
+describe('gateway protections through the hub', () => {
+  async function setup() {
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const { openDatabase } = await import('../src/db.js');
+    const { Coordinator } = await import('../src/coordinator.js');
+    const { GatewayLogins } = await import('../src/gateway-hardening.js');
+    const { buildInternalServer } = await import('../src/server.js');
+    const { signIn } = await import('./helpers.js');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'slzb-set-'));
+    const slzb = fakeSlzb();
+    slzb.state.fwIp = '192.168.1.20';
+    slzb.state.apPassEnabled = 'true';
+    slzb.state.apPass = 'recovery-pw';
+    const gatewayLogins = new GatewayLogins(dir);
+    gatewayLogins.set(1, { user: 'admin', password: 'secret-123' });
+    const coordinator = new Coordinator(dir, '192.168.1.30:6638', () => false);
+    const app = buildInternalServer({ webSetup: true, db: openDatabase(':memory:'), version: 't', coordinator, gatewayLogins, slzbFetch: slzb.fetchFn });
+    const cookie = await signIn(app);
+    const set = (payload: object) => app.inject({ method: 'POST', url: '/api/gateway/slzb/set', payload, headers: { cookie, origin: 'http://localhost', host: 'localhost' } });
+    return { slzb, set, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
+  }
+
+  it('asks for the admin password before switching a protection off', async () => {
+    const { TEST_PASSWORD } = await import('./helpers.js');
+    const { slzb, set, cleanup } = await setup();
+    // Four refusals: a fifth wrong password would lock the address out for a minute.
+    for (const step of ['whitelist', 'apPassword', 'webOffWhileConnected']) expect((await set({ step, on: false })).statusCode).toBe(403);
+    const wrong = await set({ step: 'whitelist', on: false, password: 'wrong' });
+    expect([wrong.statusCode, wrong.json().error]).toEqual([403, 'Wrong password']);
+    // Nothing reached the gateway.
+    expect(slzb.saves).toEqual([]);
+    expect((await set({ step: 'whitelist', on: false, password: TEST_PASSWORD })).statusCode).toBe(200);
+    expect(slzb.saves.at(-1)).toMatchObject({ fwEnabled: 'off', apPassEnabled: 'on' });
+    expect((await set({ step: 'apPassword', on: false, password: TEST_PASSWORD })).statusCode).toBe(200);
+    expect(slzb.saves.at(-1)).toMatchObject({ apPassEnabled: 'off' });
+    cleanup();
+  });
+
+  it('switches protections on without the admin password', async () => {
+    const { slzb, set, cleanup } = await setup();
+    expect((await set({ step: 'apPassword', password: 'new-recovery' })).statusCode).toBe(200);
+    expect(slzb.saves.at(-1)).toMatchObject({ apPassEnabled: 'on', apPass: 'new-recovery' });
+    expect((await set({ step: 'webOffWhileConnected', on: true })).statusCode).toBe(200);
+    cleanup();
+  });
+});

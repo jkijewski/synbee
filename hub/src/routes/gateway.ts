@@ -67,7 +67,7 @@ export function registerGatewayRoutes(app: FastifyInstance, ctx: RouteContext): 
     } catch (err) {
       // Logged without any login: what failed, for the Status page's log.
       console.warn(`hub: gateway settings: ${(err as Error).message}${(err as { cause?: { code?: string } }).cause?.code ? ` (${(err as { cause: { code: string } }).cause.code})` : ''}`);
-      if (err instanceof SlzbError || err instanceof GatewayError) return reply.code(err.status).send({ error: err.message });
+      if (err instanceof SlzbError || err instanceof GatewayError || err instanceof AuthError) return reply.code(err.status).send({ error: err.message });
       if (err instanceof Error && /fetch failed|ECONNREFUSED|EHOSTUNREACH|timeout|abort/i.test(err.message + String((err as { cause?: unknown }).cause ?? ''))) {
         return reply.code(502).send({ error: "The gateway's web page doesn't answer (switched off while SynBee is connected, or unreachable)" });
       }
@@ -118,12 +118,17 @@ export function registerGatewayRoutes(app: FastifyInstance, ctx: RouteContext): 
   app.post<{ Body: { step?: unknown; on?: unknown; password?: unknown; untestedOk?: unknown } }>('/api/gateway/slzb/set', async (req, reply) =>
     slzbReply(reply, async () => {
       const n = pick(req);
+      // Switching a protection off asks for the admin password again, before the gateway is contacted. In these steps
+      // the password field holds the admin password: only switching the recovery Wi-Fi password on uses it otherwise.
+      const step = req.body?.step;
+      if (req.body?.on === false && (step === 'whitelist' || step === 'apPassword' || step === 'webOffWhileConnected')) {
+        auth.confirmPassword(typeof req.body?.password === 'string' ? req.body.password : '', req.socket.remoteAddress ?? '');
+      }
       const { host, client } = slzbFor(n);
       const before = await readSecurity(client);
       if (!before.tested && req.body?.untestedOk !== true) {
         throw new GatewayError(`SynBee hasn't been tested with this gateway's firmware (build ${before.build ?? 'unknown'}). Confirm to go ahead, or set it on the gateway's own page.`, 409);
       }
-      const step = req.body?.step;
       let change: SecurityChange;
       let nasIp: string | null = null;
       if (step === 'whitelist') {

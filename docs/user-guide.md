@@ -359,6 +359,8 @@ A network gateway obeys anyone on your network who connects to it, and its own w
    - **Its own MQTT and Home Assistant features are off:** SynBee doesn't need them.
    - **Its web page off while SynBee is connected** (optional, strictest): the gateway's page then works only while SynBee is stopped, and SynBee can't change these settings either until you switch it off on the gateway.
 
+To switch a protection off again, SynBee asks for the admin password first.
+
 If SynBee loses the connection to the gateway, the Gateway light turns red, and after two minutes you get a notification.
 
 ### Moving to a new gateway

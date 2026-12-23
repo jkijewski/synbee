@@ -63,6 +63,9 @@ function GatewaySecurity({ network, web, webPage, onChecked }: { network: number
   const [user, setUser] = useState('admin');
   const [password, setPassword] = useState('');
   const [apPass, setApPass] = useState('');
+  // Switching a protection off asks for the admin password again: the step waiting for it, and the password.
+  const [offStep, setOffStep] = useState<'whitelist' | 'webOffWhileConnected' | null>(null);
+  const [adminPassword, setAdminPassword] = useState('');
   const [untestedOk, setUntestedOk] = useState(false);
   const busyNote = 'Talking to the gateway…';
   // Reloading never clears a message the last action showed: an error stays until the next action.
@@ -73,12 +76,15 @@ function GatewaySecurity({ network, web, webPage, onChecked }: { network: number
     });
   }, [network]);
   useEffect(load, [load]);
+  /** Runs a step, showing its note or error; true when it worked. */
   const run = async (fn: () => Promise<unknown>, done?: string) => {
     setBusy(true);
     setError('');
     setNote(busyNote);
+    let ok = false;
     try {
       await fn();
+      ok = true;
       setNote(done ?? '');
       load();
       onChecked();
@@ -87,12 +93,33 @@ function GatewaySecurity({ network, web, webPage, onChecked }: { network: number
       setError((err as ApiError).message);
     }
     setBusy(false);
+    return ok;
   };
   const set = (step: string, extra: object, done: string) =>
     run(async () => {
       const r = await api<{ needReboot: boolean; nasIp: string | null }>('POST', onGateway('/api/gateway/slzb/set', network), { step, untestedOk, ...extra });
       if (r.needReboot) setTimeout(load, 15000);
     }, done);
+  const switchOff = (step: 'whitelist' | 'webOffWhileConnected', done: string) =>
+    set(step, { on: false, password: adminPassword }, done).then((ok) => {
+      setAdminPassword('');
+      if (ok) setOffStep(null);
+    });
+  const offForm = (step: 'whitelist' | 'webOffWhileConnected', done: string) =>
+    offStep === step && (
+      <div className="d-flex flex-wrap align-items-end gap-2 mt-1">
+        <label className="form-label small mb-0">
+          Admin password, to switch this protection off
+          <input className="form-control form-control-sm" type="password" autoComplete="current-password" value={adminPassword} onChange={(e) => setAdminPassword(e.target.value)} />
+        </label>
+        <button className="btn btn-primary btn-sm" disabled={busy || !adminPassword} onClick={() => void switchOff(step, done)}>
+          Switch off
+        </button>
+        <button className="btn btn-outline-secondary btn-sm" disabled={busy} onClick={() => (setOffStep(null), setAdminPassword(''))}>
+          Cancel
+        </button>
+      </div>
+    );
   const sec = view?.security ?? null;
   const left = sec ? [!sec.webLogin, !sec.whitelist.on, !sec.apPassword, sec.mqtt].filter(Boolean).length : null;
 
@@ -215,11 +242,12 @@ function GatewaySecurity({ network, web, webPage, onChecked }: { network: number
                   Allow only this NAS
                 </button>
               ) : (
-                <button className="btn btn-outline-secondary btn-sm" disabled={busy} onClick={() => void set('whitelist', { on: false }, 'Whitelist off.')}>
+                <button className="btn btn-outline-secondary btn-sm" disabled={busy || offStep === 'whitelist'} onClick={() => setOffStep('whitelist')}>
                   Switch off
                 </button>
               )}
             </div>
+            {offForm('whitelist', 'Whitelist off.')}
             <div className="small text-body-secondary">Without it, anything on your network can take over the radio (port 6638) whenever SynBee isn't connected, network key included.</div>
           </div>
           <div className="mb-3">
@@ -257,15 +285,17 @@ function GatewaySecurity({ network, web, webPage, onChecked }: { network: number
               <State ok={sec.webOffWhileConnected} yes="on" no="off" />
               <button
                 className="btn btn-outline-secondary btn-sm"
-                disabled={busy}
+                disabled={busy || offStep === 'webOffWhileConnected'}
                 onClick={() => {
-                  if (sec.webOffWhileConnected || window.confirm("Switch the gateway's web page off while SynBee is connected? SynBee then can't read or change these settings either; for firmware updates or changes, stop SynBee first (Package Center → Stop)."))
-                    void set('webOffWhileConnected', { on: !sec.webOffWhileConnected }, 'Done.');
+                  if (sec.webOffWhileConnected) setOffStep('webOffWhileConnected');
+                  else if (window.confirm("Switch the gateway's web page off while SynBee is connected? SynBee then can't read or change these settings either; for firmware updates or changes, stop SynBee first (Package Center → Stop)."))
+                    void set('webOffWhileConnected', { on: true }, 'Done.');
                 }}
               >
                 {sec.webOffWhileConnected ? 'Switch off' : 'Switch on'}
               </button>
             </div>
+            {offForm('webOffWhileConnected', 'Done.')}
             <div className="small text-body-secondary">Optional. Most secure, but the page and these buttons then work only while SynBee is stopped.</div>
           </div>
           <p className="small text-body-secondary mb-0">

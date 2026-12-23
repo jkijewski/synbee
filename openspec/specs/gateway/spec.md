@@ -202,8 +202,12 @@ For an SMLIGHT SLZB, the owner MAY give SynBee the gateway's web login, which th
 - **THEN** the gateway's socket accepts only the NAS's address, its web login and other settings are unchanged, and the card shows "on, allowed 192.168.1.20"
 
 ### Requirement: Safe hardening
-Firmware the hub hasn't been tested with SHALL need the owner's confirmation before the hub changes a setting. If the radio can't be reached two minutes after the whitelist is set, the hub SHALL switch the whitelist off again and notify the owner.
+Firmware the hub hasn't been tested with SHALL need the owner's confirmation before the hub changes a setting. Switching a protection off (the whitelist, the recovery Wi-Fi password, or the web page off while connected) SHALL need the admin password again, checked before the gateway is contacted. If the radio can't be reached two minutes after the whitelist is set, the hub SHALL switch the whitelist off again and notify the owner.
 
 #### Scenario: A wrong whitelist
 - **WHEN** SynBee can't reach the radio two minutes after the whitelist was set
 - **THEN** it switches the whitelist off again and the bell says so
+
+#### Scenario: Switching the whitelist off
+- **WHEN** the owner chooses "Switch off" for "Only this NAS can talk to the radio"
+- **THEN** SynBee asks for the admin password, and changes nothing on the gateway until it is right

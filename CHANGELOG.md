@@ -2,6 +2,16 @@
 
 Package versions are `X.Y.Z-NNNN`: the release, and a build number that only goes up.
 
+## 1.4.2 (23 December 2026)
+
+Security fixes.
+
+- Updated Node.js to 22.24.0 (security release, mostly TLS and HTTPS fixes) and Fastify, the hub's web server, to 5.12.10 (fixes for a sign-in check that could be bypassed and for crashing the hub with tiny pieces of request data). Both run on the app port, which is open to the internet when Using the app away from home is on
+- Request limits on the app port can't be slowed down by requests from many different addresses: each limit keeps at most 20,000 addresses, and when full, new addresses are asked to try again later while phones already counted keep working
+- Switching a gateway protection off (Only this NAS can talk to the radio, the recovery Wi-Fi password, or the web page off while SynBee is connected) asks for the admin password again
+- A package built without checking the signature of Node.js's checksums can't be released
+- Updated Vite, the tool that builds the web interface, to 8.4.5
+
 ## 1.4.1 (8 December 2026)
 
 Security fixes.

@@ -43,6 +43,10 @@ git -C "$ROOT" cat-file -e "$commit^{commit}" 2>/dev/null || { echo "The package
 info_version=$(tar -xOf "$SPK" INFO | sed -n 's/^version="\(.*\)"$/\1/p')
 [ "$info_version" = "$VERSION" ] || { echo "The package says it is $info_version, not $VERSION" >&2; exit 1; }
 
+# Never publish a Node.js whose checksums' signature wasn't verified (a build made without gpgv).
+node_signature=$(sed -n 's/^node signature: //p' "$SPK.build")
+[ "$node_signature" = "verified" ] || { echo "The signature of Node.js's checksums wasn't verified for this build (${node_signature:-not recorded}): install gpgv and build again" >&2; exit 1; }
+
 # Never publish an outdated Node.js: the package's must be the newest of its release line.
 node_version=$(sed -n 's/^node: \(v[0-9.]*\) .*/\1/p' "$SPK.build")
 newest_node=$(curl -sfL https://nodejs.org/dist/index.json | python3 -I -c '

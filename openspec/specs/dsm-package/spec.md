@@ -43,11 +43,15 @@ Released packages SHALL be offered through SynBee's own Package Center package s
 - **THEN** Package Center doesn't install it
 
 ### Requirement: Genuine and current Node.js
-The build SHALL bundle only a Node.js that matches the checksums published for its release, and SHALL stop when those checksums don't carry a valid signature of a Node.js releaser; without the tool to check it (`gpgv`), it SHALL warn. A release SHALL be refused when its Node.js isn't the newest of its release line.
+The build SHALL bundle only a Node.js that matches the checksums published for its release, and SHALL stop when those checksums don't carry a valid signature of a Node.js releaser; without the tool to check it (`gpgv`), it SHALL warn and record that the signature wasn't checked. A release SHALL be refused when its Node.js isn't the newest of its release line, or when its build didn't verify that signature.
 
 #### Scenario: Bad signature
 - **WHEN** the downloaded Node.js checksums don't carry a valid signature
 - **THEN** the build fails and no package is made
+
+#### Scenario: Signature not checked
+- **WHEN** a package was built without `gpgv`
+- **THEN** the build warns, and the release script refuses to publish it
 
 #### Scenario: Outdated Node.js
 - **WHEN** a newer Node.js of the same release line is out

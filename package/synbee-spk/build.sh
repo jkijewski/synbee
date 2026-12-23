@@ -31,7 +31,9 @@ if [ ! -f "$CACHE/$NODE_TAR" ]; then
     curl -sfL -o "$CACHE/SHASUMS256.txt" "https://nodejs.org/dist/$NODE_VERSION/SHASUMS256.txt"
 fi
 # The checksums must be signed by a Node.js releaser (keys from nodejs/release-keys, cached; fetched again once if the
-# signature doesn't verify, for a releaser added since).
+# signature doesn't verify, for a releaser added since). Without gpgv a development build only warns; the .build file
+# then says so, and release.sh refuses to publish it.
+NODE_SIGNATURE="not checked"
 if command -v gpgv >/dev/null; then
     KEYRING="$OUT/cache/nodejs-release-keys.kbx"
     fetch_keys() { curl -sfL -o "$KEYRING.new" "https://github.com/nodejs/release-keys/raw/HEAD/gpg/pubring.kbx" && mv -- "$KEYRING.new" "$KEYRING"; }
@@ -41,8 +43,9 @@ if command -v gpgv >/dev/null; then
     verify_sums || { fetch_keys && verify_sums; } || { cat "$WORK/gpgv.log" >&2; echo "Bad signature on Node.js's SHASUMS256.txt" >&2; exit 1; }
     # Only the signed text counts from here on.
     cp -- "$WORK/SHASUMS256.txt" "$CACHE/SHASUMS256.txt"
+    NODE_SIGNATURE="verified"
 else
-    echo "Warning: gpgv not found; the signature of Node.js's checksums was not checked." >&2
+    echo "Warning: gpgv not found; the signature of Node.js's checksums was not checked. This build can't be released." >&2
 fi
 (cd "$CACHE" && grep " $NODE_TAR\$" SHASUMS256.txt | sha256sum -c --quiet -)
 
@@ -178,6 +181,7 @@ result="$OUT/$PKG-$VERSION-$ARCH.spk"
     echo "source commit: $(git -C "$HUB" rev-parse HEAD)"
     echo "arch: $ARCH"
     echo "node: $NODE_VERSION linux-$NODE_ARCH"
+    echo "node signature: $NODE_SIGNATURE"
     echo "zigbee2mqtt: $z2m_version"
 } > "$result.build"
 sha256sum "$result" | tee "$result.sha256"

@@ -16,12 +16,17 @@ The app API SHALL be served on its own port (default 8443), separate from the we
 - **THEN** the answer is 404
 
 ### Requirement: Request limits
-A token refused 20 times in 10 minutes SHALL be blocked for its address for a while, without blocking other phones behind that address. Requests SHALL be limited to 120 a minute per address. Limits SHALL count an IPv6 address by its /64.
+A token refused 20 times in 10 minutes SHALL be blocked for its address for a while, without blocking other phones behind that address. Requests SHALL be limited to 120 a minute per address. Limits SHALL count an IPv6 address by its /64. The hub SHALL keep at most 20,000 addresses per limit and drop expired ones at most once per window; when a limit is full, a new address SHALL be answered as over the limit, while addresses already counted keep working.
 
 #### Scenario: Shared carrier address
 - **GIVEN** a revoked phone was refused 20 times from a mobile carrier's address
 - **WHEN** a paired phone allowed away from home uses the same address
 - **THEN** it is served
+
+#### Scenario: Flood of addresses
+- **GIVEN** requests came from 20,000 different addresses within a minute
+- **WHEN** a phone already counted sends a request, and a new address sends one
+- **THEN** the phone is served, and the new address is told to try again later
 
 ### Requirement: Away from home only when allowed
 The app port SHALL refuse requests from outside the home network unless the owner switched on "Using the app away from home", entered the outside address (a host name or IP) and port, and allowed that phone away from home on the App users page (off for a phone paired at home, on for one paired away). Ping SHALL be accepted from outside always, and pairing only while "Using the app away from home" is on. A phone not allowed away from home SHALL NOT be told the outside address.

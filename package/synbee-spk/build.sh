@@ -12,7 +12,7 @@ case "$ARCH" in
     armv8) NODE_ARCH="arm64" ;;
     *) echo "Unknown arch: $ARCH (use x86_64 or armv8)" >&2; exit 1 ;;
 esac
-NODE_VERSION="v22.23.5"
+NODE_VERSION="v22.24.0"
 PKG="synbee"
 SRC="$(cd "$(dirname "$0")" && pwd)"
 HUB="$(cd "$SRC/../../hub" && pwd)"

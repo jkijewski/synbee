@@ -2,6 +2,14 @@
 
 Package versions are `X.Y.Z-NNNN`: the release, and a build number that only goes up.
 
+## 1.4.3 (1 January 2027)
+
+Security fixes.
+
+- Updated Zigbee2MQTT to 2.15.0 (state.json is written safely, so a full disk or a crash can't leave it cut short; fixes for group states and Home Assistant discovery)
+- Updated the libraries the hub and Zigbee2MQTT use to talk to the MQTT broker: mqtt to 5.18.1 and ws to 8.23.4, which fixes four ways crafted WebSocket data could overload or crash the receiving process. SynBee doesn't use WebSocket connections, so it wasn't exposed, but the fixed versions ship. Also updated js-yaml to 5.6.2 and @peculiar/x509 to 3.1.1
+- The Node.js release keys that check the bundled Node.js are kept in SynBee's repository instead of being downloaded at each build
+
 ## 1.4.2 (23 December 2026)
 
 Security fixes.

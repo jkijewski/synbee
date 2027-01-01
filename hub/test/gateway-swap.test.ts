@@ -42,7 +42,7 @@ function setup(options: { online?: boolean; ieee?: string | null } = {}) {
   gatewayLogins.set(1, { user: 'admin', password: 'old-unit' });
   const state = { online: options.online ?? true, ieee: options.ieee === undefined ? NETWORK_IEEE : options.ieee };
   const zigbee = {
-    bridgeInfo: () => ({ version: '2.14.4', coordinator: { ieee: state.ieee, type: 'EmberZNet', firmware: '8.0.2' }, network: null, adapter: 'ember', permitJoin: false, restartRequired: false }),
+    bridgeInfo: () => ({ version: '2.15.0', coordinator: { ieee: state.ieee, type: 'EmberZNet', firmware: '8.0.2' }, network: null, adapter: 'ember', permitJoin: false, restartRequired: false }),
     gatewayOnline: () => state.online,
     connected: () => true,
     knownDevices: () => [],

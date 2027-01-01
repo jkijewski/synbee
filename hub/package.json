@@ -1,6 +1,6 @@
 {
   "name": "synbee",
-  "version": "1.4.2",
+  "version": "1.4.3",
   "license": "MIT",
   "private": true,
   "description": "SynBee: self-hosted Zigbee hub for Synology DSM",
@@ -19,11 +19,11 @@
     "openapi": "tsc -p tsconfig.json && node dist/tools/write-openapi.js"
   },
   "dependencies": {
-    "@peculiar/x509": "3.1.0",
+    "@peculiar/x509": "3.1.1",
     "aedes": "1.2.0",
     "fastify": "5.12.10",
-    "js-yaml": "5.5.0",
-    "mqtt": "5.16.1",
+    "js-yaml": "5.6.2",
+    "mqtt": "5.18.1",
     "multicast-dns": "7.2.5",
     "reflect-metadata": "0.2.2"
   },

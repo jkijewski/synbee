@@ -30,17 +30,22 @@ if [ ! -f "$CACHE/$NODE_TAR" ]; then
     curl -sfL -o "$CACHE/$NODE_TAR" "https://nodejs.org/dist/$NODE_VERSION/$NODE_TAR"
     curl -sfL -o "$CACHE/SHASUMS256.txt" "https://nodejs.org/dist/$NODE_VERSION/SHASUMS256.txt"
 fi
-# The checksums must be signed by a Node.js releaser (keys from nodejs/release-keys, cached; fetched again once if the
-# signature doesn't verify, for a releaser added since). Without gpgv a development build only warns; the .build file
-# then says so, and release.sh refuses to publish it.
+# The checksums must be signed by a Node.js releaser. The keys are nodejs-release-keys.kbx next to this script, a copy of
+# gpg/pubring.kbx from https://github.com/nodejs/release-keys at commit aa9c60e03ede6da1e133786ee621a6083b3a5e71
+# (2026-12-17). Nothing is fetched: a release signed by a releaser added since fails here until the file is updated on
+# purpose (docs/building.md). Without gpgv a development build only warns; the .build file then says so, and
+# release.sh refuses to publish it.
 NODE_SIGNATURE="not checked"
 if command -v gpgv >/dev/null; then
-    KEYRING="$OUT/cache/nodejs-release-keys.kbx"
-    fetch_keys() { curl -sfL -o "$KEYRING.new" "https://github.com/nodejs/release-keys/raw/HEAD/gpg/pubring.kbx" && mv -- "$KEYRING.new" "$KEYRING"; }
-    verify_sums() { rm -f -- "$WORK/SHASUMS256.txt"; gpgv --quiet --keyring "$KEYRING" --output "$WORK/SHASUMS256.txt" "$CACHE/SHASUMS256.txt.asc" 2>"$WORK/gpgv.log"; }
+    KEYRING="$SRC/nodejs-release-keys.kbx"
     [ -f "$CACHE/SHASUMS256.txt.asc" ] || curl -sfL -o "$CACHE/SHASUMS256.txt.asc" "https://nodejs.org/dist/$NODE_VERSION/SHASUMS256.txt.asc"
-    [ -f "$KEYRING" ] || fetch_keys
-    verify_sums || { fetch_keys && verify_sums; } || { cat "$WORK/gpgv.log" >&2; echo "Bad signature on Node.js's SHASUMS256.txt" >&2; exit 1; }
+    rm -f -- "$WORK/SHASUMS256.txt"
+    gpgv --quiet --keyring "$KEYRING" --output "$WORK/SHASUMS256.txt" "$CACHE/SHASUMS256.txt.asc" 2>"$WORK/gpgv.log" || {
+        cat "$WORK/gpgv.log" >&2
+        echo "Bad signature on Node.js's SHASUMS256.txt, or it was signed by a key not in package/synbee-spk/nodejs-release-keys.kbx." >&2
+        echo "If Node.js added a releaser, update that file on purpose from a reviewed commit of nodejs/release-keys (docs/building.md)." >&2
+        exit 1
+    }
     # Only the signed text counts from here on.
     cp -- "$WORK/SHASUMS256.txt" "$CACHE/SHASUMS256.txt"
     NODE_SIGNATURE="verified"

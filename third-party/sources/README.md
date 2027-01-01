@@ -7,12 +7,12 @@ source at the exact versions the package ships, unmodified, and every SynBee pac
 
 | Component | Version | Licence | Upstream release | Commit | File |
 | --- | --- | --- | --- | --- | --- |
-| Zigbee2MQTT | 2.14.4 | GPL-3.0 | https://github.com/Koenkk/zigbee2mqtt/releases/tag/2.14.4 | tag 2.14.4 | `zigbee2mqtt-2.14.4.tar.gz` |
+| Zigbee2MQTT | 2.15.0 | GPL-3.0 | https://github.com/Koenkk/zigbee2mqtt/releases/tag/2.15.0 | tag 2.15.0 | `zigbee2mqtt-2.15.0.tar.gz` |
 | zigbee-on-host | 0.3.4 | GPL-3.0-or-later | https://github.com/Nerivec/zigbee-on-host/releases/tag/v0.3.4 | tag v0.3.4 | `zigbee-on-host-0.3.4.tar.gz` |
 | zigbee2mqtt-frontend | 0.9.21 | GPL-3.0 | https://github.com/nurikk/zigbee2mqtt-frontend/tree/0.9.21 | 4a21fb2780a3a26847ee96a98c49dc3f793c2998 | `zigbee2mqtt-frontend-0.9.21.tar.gz` |
-| zigbee2mqtt-windfront | 2.15.5 | GPL-3.0-or-later | https://github.com/Nerivec/zigbee2mqtt-windfront/releases/tag/v2.15.5 | tag v2.15.5 | `zigbee2mqtt-windfront-2.15.5.tar.gz` |
+| zigbee2mqtt-windfront | 2.16.0 | GPL-3.0-or-later | https://github.com/Nerivec/zigbee2mqtt-windfront/releases/tag/v2.16.0 | tag v2.16.0 | `zigbee2mqtt-windfront-2.16.0.tar.gz` |
 
-How the files were made (zigbee2mqtt-frontend 2026-11-21, the others 2026-12-08):
+How the files were made (zigbee2mqtt-frontend 2026-11-21, zigbee-on-host 2026-12-08, the others 2027-01-01):
 
 - Zigbee2MQTT, zigbee-on-host and zigbee2mqtt-windfront: GitHub's source archive of the release tag.
 - zigbee2mqtt-frontend: its repository marks every file `export-ignore`, so GitHub's archive is empty. The file is the

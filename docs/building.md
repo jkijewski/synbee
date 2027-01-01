@@ -30,7 +30,7 @@ package/synbee-spk/build.sh 1.0.0-0001 armv8
 
 The build:
 
-1. downloads the pinned Node.js for the architecture and checks it against Node.js's checksums, and the checksums' signature against Node.js's release keys (needs `gpgv`; without it, a build only warns, and it can't be released);
+1. downloads the pinned Node.js for the architecture and checks it against Node.js's checksums, and the checksums' signature against Node.js's release keys kept in the repository, `package/synbee-spk/nodejs-release-keys.kbx` (needs `gpgv`; without it, a build only warns, and it can't be released). Nothing else is fetched to check the signature: if it doesn't verify, the build stops;
 2. builds the hub and web UI from a clean output folder, installs production dependencies and the pinned Zigbee2MQTT, and keeps only the serial-port binary for the architecture;
 3. writes `THIRD-PARTY-NOTICES.txt`, copies `LICENSE`, `DISCLAIMER.md` and the GPL sources from `third-party/sources`, and fails if a bundled GPL package has no source there;
 4. draws the icons, generates and checks `INFO`, and writes `synbee-<version>-<arch>.spk` with a `.sha256` and a `.build` file (source commit, Node.js and Zigbee2MQTT versions, and whether the Node.js signature was verified) into `~/hub-builds`.
@@ -56,6 +56,14 @@ Then test on a real NAS with a real coordinator, after downloading a coordinator
 1. Change the version in `hub/zigbee2mqtt/package.json` and run `npm install` there to update the lockfile.
 2. Replace the sources in `third-party/sources` with those of the new versions of every bundled GPL package, and update `SHA256SUMS` and the README there.
 3. Run the tests, build, and test on Virtual DSM and a real network.
+
+## Updating Node.js's release keys
+
+`package/synbee-spk/nodejs-release-keys.kbx` is a copy of `gpg/pubring.kbx` from [nodejs/release-keys](https://github.com/nodejs/release-keys), taken from the commit named in the comment above the signature check in `build.sh`. A Node.js release signed by a releaser added since then stops the build with a message saying so. Then, on purpose:
+
+1. Look at the commits of nodejs/release-keys since the one recorded, and check that the new key belongs to a releaser listed in the [Node.js README](https://github.com/nodejs/node#release-keys).
+2. Replace the file with `gpg/pubring.kbx` from that reviewed commit (`https://raw.githubusercontent.com/nodejs/release-keys/<commit>/gpg/pubring.kbx`), and put the commit and its date in the comment in `build.sh`.
+3. Build again, and commit the keyring together with the Node.js update.
 
 ## Publishing
 

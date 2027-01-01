@@ -2,19 +2,19 @@
  "packages": [
   {
    "package": "synbee",
-   "version": "1.4.2-0105",
+   "version": "1.4.3-0106",
    "dname": "SynBee",
-   "desc": "SynBee is a private Zigbee hub on your NAS: add Zigbee switches, lights, sensors and remotes, group them by room, run actions and WHEN / IF / THEN automations, all without a vendor cloud. Needs a network Zigbee coordinator such as the SMLIGHT SLZB-06M. Bundles Node.js, Zigbee2MQTT 2.14.4 and an MQTT broker.",
-   "link": "https://github.com/jkijewski/synbee/releases/download/v1.4.2/synbee-1.4.2-0105-x86_64.spk",
-   "md5": "664f54fad94913b7034cdffc83edf308",
-   "size": 73052160,
+   "desc": "SynBee is a private Zigbee hub on your NAS: add Zigbee switches, lights, sensors and remotes, group them by room, run actions and WHEN / IF / THEN automations, all without a vendor cloud. Needs a network Zigbee coordinator such as the SMLIGHT SLZB-06M. Bundles Node.js, Zigbee2MQTT 2.15.0 and an MQTT broker.",
+   "link": "https://github.com/jkijewski/synbee/releases/download/v1.4.3/synbee-1.4.3-0106-x86_64.spk",
+   "md5": "e7195083e8e565accaf167169734ad09",
+   "size": 73523200,
    "thumbnail": [
-    "https://jkijewski.github.io/synbee/icons/synbee-1.4.2-0105-64.png",
-    "https://jkijewski.github.io/synbee/icons/synbee-1.4.2-0105-256.png"
+    "https://jkijewski.github.io/synbee/icons/synbee-1.4.3-0106-64.png",
+    "https://jkijewski.github.io/synbee/icons/synbee-1.4.3-0106-256.png"
    ],
    "thumbnail_retina": [
-    "https://jkijewski.github.io/synbee/icons/synbee-1.4.2-0105-256.png",
-    "https://jkijewski.github.io/synbee/icons/synbee-1.4.2-0105-256.png"
+    "https://jkijewski.github.io/synbee/icons/synbee-1.4.3-0106-256.png",
+    "https://jkijewski.github.io/synbee/icons/synbee-1.4.3-0106-256.png"
    ],
    "snapshot": [
     "https://jkijewski.github.io/synbee/screenshots/devices.png",
@@ -29,7 +29,7 @@
    "qstart": false,
    "deppkgs": null,
    "conflictpkgs": null,
-   "changelog": "Updated Node.js to 22.24.0 (security release, mostly TLS and HTTPS fixes) and Fastify, the hub's web server, to 5.12.10 (fixes for a sign-in check that could be bypassed and for crashing the hub with tiny pieces of request data). Both run on the app port, which is open to the internet when Using the app away from home is on; Request limits on the app port can't be slowed down by requests from many different addresses: each limit keeps at most 20,000 addresses, and when full, new addresses are asked to try again later while phones already counted keep working; Switching a gateway protection off (Only this NAS can talk to the radio, the recovery Wi-Fi password, or the web page off while SynBee is connected) asks for the admin password again; A package built without checking the signature of Node.js's checksums can't be released; Updated Vite, the tool that builds the web interface, to 8.4.5",
+   "changelog": "Updated Zigbee2MQTT to 2.15.0 (state.json is written safely, so a full disk or a crash can't leave it cut short; fixes for group states and Home Assistant discovery); Updated the libraries the hub and Zigbee2MQTT use to talk to the MQTT broker: mqtt to 5.18.1 and ws to 8.23.4, which fixes four ways crafted WebSocket data could overload or crash the receiving process. SynBee doesn't use WebSocket connections, so it wasn't exposed, but the fixed versions ship. Also updated js-yaml to 5.6.2 and @peculiar/x509 to 3.1.1; The Node.js release keys that check the bundled Node.js are kept in SynBee's repository instead of being downloaded at each build",
    "maintainer": "Jacek Kijewski",
    "maintainer_url": "https://github.com/jkijewski/synbee",
    "distributor": "Jacek Kijewski",
